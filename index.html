@@ -1,0 +1,2413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PZ Map Studio - Project Zomboid Map Maker</title>
+<style>
+  :root {
+    --bg: #1b1d21;
+    --panel: #24272c;
+    --panel2: #2b2f35;
+    --border: #3a3f47;
+    --text: #d7dae0;
+    --dim: #8b919b;
+    --accent: #e8a33d;
+    --accent2: #4da3ff;
+    --inputbg: #17191d;
+    --btnhover: #343941;
+    --btnactive: #3d434c;
+    --selbg: #3a3320;
+    --canvasbg: #14161a;
+    --canvasframe: #3c4048;
+    --gridminor: rgba(255,255,255,0.10);
+  }
+  :root[data-theme="light"] {
+    --bg: #eef0f3;
+    --panel: #ffffff;
+    --panel2: #e8eaee;
+    --border: #c6cbd3;
+    --text: #23262b;
+    --dim: #667080;
+    --accent: #b8791c;
+    --accent2: #1f6fd0;
+    --inputbg: #f4f5f7;
+    --btnhover: #dde0e5;
+    --btnactive: #d0d4da;
+    --selbg: #f3e3c3;
+    --canvasbg: #cfd3d9;
+    --canvasframe: #9aa1ab;
+    --gridminor: rgba(0,0,0,0.12);
+  }
+  :root[data-theme="midnight"] {
+    --bg: #0d1117;
+    --panel: #151b23;
+    --panel2: #1e2630;
+    --border: #2d3743;
+    --text: #c9d1d9;
+    --dim: #7d8895;
+    --accent: #e8a33d;
+    --accent2: #58a6ff;
+    --inputbg: #0a0e13;
+    --btnhover: #273140;
+    --btnactive: #303c4d;
+    --selbg: #2c2a1a;
+    --canvasbg: #090c10;
+    --canvasframe: #30363d;
+  }
+  :root[data-theme="forest"] {
+    --bg: #161a15;
+    --panel: #1e241d;
+    --panel2: #262e25;
+    --border: #394537;
+    --text: #d6ddd0;
+    --dim: #8b9682;
+    --accent: #8fc24b;
+    --accent2: #4da3ff;
+    --inputbg: #11150f;
+    --btnhover: #2f3a2d;
+    --btnactive: #384537;
+    --selbg: #2c3520;
+    --canvasbg: #0f120e;
+    --canvasframe: #37422f;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 13px/1.45 "Segoe UI", system-ui, sans-serif;
+    display: flex; flex-direction: column;
+    user-select: none;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  button {
+    background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 4px; padding: 4px 9px; cursor: pointer;
+  }
+  button:hover { background: var(--btnhover); }
+  button:active { background: var(--btnactive); }
+  button:disabled { opacity: .4; cursor: default; }
+  input[type=number], input[type=text] {
+    background: var(--inputbg); border: 1px solid var(--border); border-radius: 4px;
+    padding: 3px 6px; width: 60px;
+  }
+  input[type=range] { accent-color: var(--accent); }
+  select { background: var(--inputbg); border: 1px solid var(--border); border-radius: 4px; padding: 3px; }
+  body[data-mode="simple"] .adv { display: none !important; }
+  .modeseg { display: flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .modeseg button { border: none; border-radius: 0; padding: 4px 10px; background: transparent; color: var(--dim); }
+  .modeseg button.active { background: var(--accent); color: #16130b; }
+
+  /* ============ Simple mode: clean, minimal, modern skin ============ */
+  body[data-mode="simple"] { --sr: 12px; }
+  body[data-mode="simple"] header {
+    padding: 10px 16px; gap: 10px;
+  }
+  body[data-mode="simple"] header .sep { display: none; }
+  body[data-mode="simple"] header .title { font-size: 15px; }
+  body[data-mode="simple"] header button {
+    border-radius: 8px; padding: 6px 11px; background: transparent;
+  }
+  body[data-mode="simple"] header button:hover { background: var(--btnhover); }
+  body[data-mode="simple"] header label { font-size: 12px; }
+
+  body[data-mode="simple"] #toolpanel {
+    flex-basis: 198px; padding: 14px 12px; gap: 5px;
+  }
+  body[data-mode="simple"] #toolpanel .tbtn {
+    padding: 10px 13px; border-radius: 10px; font-size: 14px; gap: 13px;
+  }
+  body[data-mode="simple"] #toolpanel .tbtn .ico { font-size: 17px; width: 22px; }
+  body[data-mode="simple"] #toolpanel .tbtn kbd { display: none; }
+  body[data-mode="simple"] #toolpanel .tbtn.active {
+    background: var(--accent); border-color: var(--accent); color: #16130b; font-weight: 600;
+  }
+  body[data-mode="simple"] #toolopts { margin-top: 14px; padding-top: 12px; gap: 12px; }
+
+  body[data-mode="simple"] #sidepanel {
+    flex-basis: 288px; padding: 14px; gap: 12px; background: var(--bg);
+  }
+  body[data-mode="simple"] #sidepanel details {
+    border: none; border-radius: var(--sr); background: var(--panel);
+    padding: 13px 15px; box-shadow: 0 1px 3px rgba(0,0,0,.16);
+  }
+  body[data-mode="simple"] #sidepanel summary {
+    font-size: 13px; list-style: none; padding: 0;
+  }
+  body[data-mode="simple"] #sidepanel summary::-webkit-details-marker { display: none; }
+  body[data-mode="simple"] #sidepanel summary::marker { content: ""; }
+  body[data-mode="simple"] #sidepanel .sec { padding-top: 10px; gap: 9px; }
+  body[data-mode="simple"] button, body[data-mode="simple"] .filelabel { border-radius: 8px; padding: 6px 10px; }
+  body[data-mode="simple"] input[type=number], body[data-mode="simple"] input[type=text], body[data-mode="simple"] select { border-radius: 7px; padding: 5px 8px; }
+  /* primary export action stands out */
+  body[data-mode="simple"] #expBothBmp {
+    background: var(--accent); border-color: var(--accent); color: #16130b; font-weight: 600;
+  }
+  body[data-mode="simple"] #expBothBmp:hover { filter: brightness(1.06); }
+  /* declutter the footer: keep only layer + zoom + messages */
+  body[data-mode="simple"] footer { padding: 6px 16px; }
+  body[data-mode="simple"] footer #stCoords,
+  body[data-mode="simple"] footer #stCell,
+  body[data-mode="simple"] footer #stSize { display: none; }
+  body[data-mode="simple"] .palgroup h4 { font-size: 10.5px; }
+
+  header {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--border);
+    flex: 0 0 auto; flex-wrap: wrap;
+  }
+  header .title { font-weight: 600; color: var(--accent); margin-right: 6px; white-space: nowrap; }
+  header .sep { width: 1px; height: 22px; background: var(--border); margin: 0 2px; }
+  header label { display: flex; align-items: center; gap: 4px; color: var(--dim); }
+
+  main { flex: 1 1 auto; display: flex; min-height: 0; }
+
+  #toolpanel {
+    flex: 0 0 172px; background: var(--panel); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow-y: auto; padding: 8px;
+    gap: 3px;
+  }
+  #toolpanel .tbtn {
+    display: flex; align-items: center; gap: 8px; text-align: left;
+    padding: 5px 8px; border: 1px solid transparent; background: transparent;
+  }
+  #toolpanel .tbtn:hover { background: var(--panel2); }
+  #toolpanel .tbtn.active { background: var(--selbg); border-color: var(--accent); color: var(--text); }
+  #toolpanel .tbtn .ico { width: 18px; text-align: center; }
+  #toolpanel .tbtn kbd {
+    margin-left: auto; color: var(--dim); font-size: 10px;
+    border: 1px solid var(--border); border-radius: 3px; padding: 0 4px;
+  }
+  #toolopts { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+  #toolopts .row { display: flex; flex-direction: column; gap: 3px; }
+  #toolopts .row .lab { color: var(--dim); font-size: 11px; display: flex; justify-content: space-between; }
+  #toolopts .hint { color: var(--dim); font-size: 11px; }
+  .inline { display: flex; gap: 6px; align-items: center; }
+
+  #viewwrap { flex: 1 1 auto; position: relative; min-width: 0; background: var(--canvasbg); }
+  #view { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; cursor: crosshair; }
+
+  #sidepanel {
+    flex: 0 0 268px; background: var(--panel); border-left: 1px solid var(--border);
+    overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px;
+  }
+  #sidepanel details {
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 6px;
+    padding: 6px 8px;
+  }
+  #sidepanel summary { cursor: pointer; font-weight: 600; color: var(--text); padding: 2px 0; }
+  #sidepanel .sec { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
+  .fieldrow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .fieldrow .lab { color: var(--dim); min-width: 52px; }
+  .btnrow { display: flex; gap: 5px; flex-wrap: wrap; }
+  .btnrow button { flex: 1 1 auto; }
+
+  .lgroup { margin-bottom: 8px; }
+  .lgroup-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--dim); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; margin: 4px 0 3px; }
+  .lgroup-head .ladd { font-size: 11px; padding: 1px 7px; text-transform: none; letter-spacing: 0; }
+  .layerrow { display: flex; align-items: center; gap: 5px; padding: 3px 5px; border-radius: 4px; border: 1px solid transparent; cursor: pointer; }
+  .layerrow:hover { background: var(--panel2); }
+  .layerrow.active { border-color: var(--accent); background: var(--selbg); }
+  .layerrow .lname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .layerrow .lrename { flex: 1; width: 100%; padding: 1px 4px; }
+  .layerrow .liconbtn { padding: 0 5px; font-size: 10px; line-height: 1.6; background: transparent; border: 1px solid transparent; color: var(--dim); }
+  .layerrow .liconbtn:hover:not(:disabled) { background: var(--btnhover); border-color: var(--border); color: var(--text); }
+  .layerrow .liconbtn:disabled { opacity: .25; }
+  .layerrow .ldel:hover:not(:disabled) { color: #ff6b6b; }
+
+  .palgroup { margin-top: 2px; }
+  .palgroup h4 { font-size: 11px; color: var(--dim); font-weight: 600; margin: 4px 0 3px; text-transform: uppercase; letter-spacing: .04em; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 3px; }
+  .sw {
+    width: 22px; height: 22px; border-radius: 3px; border: 1px solid #00000088;
+    cursor: pointer; position: relative; outline-offset: 1px;
+  }
+  .sw:hover { transform: scale(1.12); }
+  .sw.sel { outline: 2px solid var(--accent); }
+  #curColorChip { width: 34px; height: 34px; border-radius: 4px; border: 1px solid var(--border); flex: 0 0 auto; }
+  #curColorInfo { font-size: 11px; color: var(--dim); line-height: 1.35; }
+  #palPickWrap { display: none; flex-direction: column; gap: 5px; }
+  #palPickCanvas { width: 100%; border: 1px solid var(--border); border-radius: 4px; image-rendering: pixelated; cursor: crosshair; background: var(--inputbg); }
+  #palZoomRow { display: flex; gap: 8px; align-items: center; }
+  #palZoom { width: 88px; height: 88px; border: 1px solid var(--border); border-radius: 4px; image-rendering: pixelated; background: var(--inputbg); flex: 0 0 auto; }
+  #palZoomLabel { font-size: 11px; color: var(--dim); }
+
+  footer {
+    flex: 0 0 auto; display: flex; gap: 16px; align-items: center;
+    background: var(--panel); border-top: 1px solid var(--border);
+    padding: 4px 10px; font-size: 12px; color: var(--dim); flex-wrap: wrap;
+  }
+  footer .chip { width: 12px; height: 12px; display: inline-block; border: 1px solid var(--border); border-radius: 2px; vertical-align: -2px; margin-right: 4px; }
+  #msg { color: var(--accent); }
+
+  #helpOverlay {
+    position: fixed; inset: 0; background: #000a; display: none;
+    align-items: center; justify-content: center; z-index: 50;
+  }
+  #helpOverlay .box {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    max-width: 640px; max-height: 82vh; overflow-y: auto; padding: 18px 22px;
+  }
+  #helpOverlay h2 { color: var(--accent); margin-bottom: 8px; }
+  #helpOverlay h3 { margin: 12px 0 4px; font-size: 13px; }
+  #helpOverlay td { padding: 2px 12px 2px 0; vertical-align: top; }
+  #helpOverlay kbd { border: 1px solid var(--border); border-radius: 3px; padding: 0 5px; font-size: 11px; background: var(--panel2); }
+  #placeOverlay {
+    position: fixed; inset: 0; background: #000a; display: none;
+    align-items: center; justify-content: center; z-index: 60;
+  }
+  #placeOverlay .box {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 18px 22px; max-width: 90vw; max-height: 90vh; overflow: auto;
+  }
+  #placeOverlay h2 { color: var(--accent); margin-bottom: 6px; font-size: 16px; }
+  #placeGrid { display: grid; gap: 2px; margin-top: 10px; }
+  .placecell {
+    background: var(--inputbg); border: 1px solid var(--border); border-radius: 2px;
+    cursor: pointer; aspect-ratio: 1;
+  }
+  .placecell.hit { background: #3a5a8a; border-color: var(--accent2); }
+  #welcomeOverlay {
+    position: fixed; inset: 0; background: #000a; display: none;
+    align-items: center; justify-content: center; z-index: 70;
+  }
+  #welcomeOverlay .box {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    max-width: 440px; padding: 20px 24px;
+  }
+  #welcomeOverlay h2 { color: var(--accent); margin-bottom: 8px; }
+  #welcomeOverlay p { margin: 6px 0; }
+  #welcomeOverlay code { background: var(--inputbg); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; user-select: text; }
+  input[type=file] { display: none; }
+  .filelabel {
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 4px;
+    padding: 4px 9px; cursor: pointer; display: inline-block; text-align: center;
+  }
+  .filelabel:hover { background: #343941; }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="title">PZ Map Studio</span>
+  <button id="btnUndo" title="Undo (Ctrl+Z)">⟲ Undo</button>
+  <button id="btnRedo" title="Redo (Ctrl+Y)">⟳ Redo</button>
+  <span class="sep"></span>
+  <button id="btnZoomOut" title="Zoom out (-)">−</button>
+  <span id="zoomLabel" style="min-width:52px;text-align:center;">100%</span>
+  <button id="btnZoomIn" title="Zoom in (+)">+</button>
+  <button id="btnZoomFit" title="Fit map in view (0)">Fit</button>
+  <button id="btnZoom1" class="adv" title="Zoom 100% (1)">1:1</button>
+  <span class="sep"></span>
+  <label><input type="checkbox" id="chkGrid" checked> Cell grid</label>
+  <label class="adv"><input type="checkbox" id="chkMinor"> 10px grid</label>
+  <label class="adv"><input type="checkbox" id="chkPixGrid" checked> Pixel grid</label>
+  <span style="flex:1"></span>
+  <div class="modeseg" title="Simple mode hides advanced tools and options">
+    <button id="modeSimple">Simple</button><button id="modeAdvanced">Advanced</button>
+  </div>
+  <button id="btnHelp" title="Help and shortcuts">? Help</button>
+</header>
+
+<main>
+  <aside id="toolpanel">
+    <button class="tbtn" data-tool="brush"><span class="ico">🖌</span>Brush<kbd>B</kbd></button>
+    <button class="tbtn" data-tool="eraser"><span class="ico">◽</span>Eraser<kbd>E</kbd></button>
+    <button class="tbtn adv" data-tool="line"><span class="ico">╱</span>Line<kbd>L</kbd></button>
+    <button class="tbtn" data-tool="road"><span class="ico">🛣</span>Road<kbd>D</kbd></button>
+    <button class="tbtn adv" data-tool="rect"><span class="ico">▭</span>Rectangle<kbd>R</kbd></button>
+    <button class="tbtn adv" data-tool="ellipse"><span class="ico">◯</span>Ellipse<kbd>O</kbd></button>
+    <button class="tbtn" data-tool="fill"><span class="ico">🪣</span>Flood fill<kbd>F</kbd></button>
+    <button class="tbtn" data-tool="spray"><span class="ico">🌲</span>Forest spray<kbd>T</kbd></button>
+    <button class="tbtn" data-tool="picker"><span class="ico">💉</span>Eyedropper<kbd>I</kbd></button>
+    <button class="tbtn adv" data-tool="cell"><span class="ico">⬚</span>Cell select<kbd>C</kbd></button>
+    <button class="tbtn" data-tool="pan"><span class="ico">✋</span>Pan<kbd>Space</kbd></button>
+
+    <div id="toolopts">
+      <div class="row" id="optSizeRow">
+        <span class="lab"><span>Brush size</span><span id="sizeVal">8 px</span></span>
+        <input type="range" id="rngSize" min="1" max="64" value="8">
+      </div>
+      <div class="row adv" id="optShapeRow">
+        <span class="lab"><span>Brush shape</span></span>
+        <select id="selShape">
+          <option value="square">Square (hard)</option>
+          <option value="round">Round (hard)</option>
+        </select>
+      </div>
+      <div class="row" id="optRoadRow" style="display:none">
+        <span class="lab"><span>Road width</span><span id="roadVal">6 px</span></span>
+        <input type="range" id="rngRoad" min="1" max="64" value="6">
+        <div class="btnrow" style="margin-top:4px">
+          <button id="btnRoadCommit">✔ Apply (Enter)</button>
+          <button id="btnRoadCancel">✖ Cancel (Esc)</button>
+        </div>
+        <div class="hint">Click to place points. Shift = snap to 45°. Right-click removes last point. Double-click or Enter applies.</div>
+      </div>
+      <div class="row" id="optRectRow" style="display:none">
+        <span class="lab"><span>Mode</span></span>
+        <select id="selRectMode">
+          <option value="filled">Filled</option>
+          <option value="outline">Outline (uses brush size)</option>
+        </select>
+      </div>
+      <div class="row" id="optDensityRow" style="display:none">
+        <span class="lab"><span>Spray density</span><span id="densVal">40%</span></span>
+        <input type="range" id="rngDensity" min="1" max="100" value="40">
+        <div class="hint">Sprays single pixels of the exact current color. Great for natural forest edges on the vegetation map.</div>
+      </div>
+      <div class="row" id="optCellRow" style="display:none">
+        <div class="hint" id="cellInfo">No cell selected. Click a cell (drag for a range).</div>
+        <div class="btnrow" style="margin-top:4px">
+          <button id="btnCellFill">Fill</button>
+          <button id="btnCellClear">Clear</button>
+        </div>
+      </div>
+      <div class="row" id="optHint">
+        <div class="hint" id="toolHint"></div>
+      </div>
+    </div>
+  </aside>
+
+  <div id="viewwrap"><canvas id="view"></canvas></div>
+
+  <aside id="sidepanel">
+
+    <details open>
+      <summary>Map</summary>
+      <div class="sec">
+        <div class="fieldrow">
+          <span class="lab">Size</span>
+          <input type="number" id="inpCellsX" min="1" max="16" value="2"> ×
+          <input type="number" id="inpCellsY" min="1" max="16" value="2">
+          <span class="lab" style="min-width:0">cells</span>
+        </div>
+        <div class="hint" id="sizeInfo" style="color:var(--dim);font-size:11px"></div>
+        <div class="btnrow">
+          <button id="btnNew" title="Create a blank map at the size above (clears everything)">New map</button>
+          <button id="btnResize" class="adv" title="Resize the canvas, keeping existing pixels anchored top-left">Resize</button>
+        </div>
+        <div class="fieldrow">
+          <span class="lab">Name</span>
+          <input type="text" id="inpName" value="mymap" style="width:130px" title="Base file name for exports">
+        </div>
+        <div class="btnrow adv">
+          <label class="filelabel" for="inpImportBase" title="Load an existing base map image onto the base layer">Import base…</label>
+          <input type="file" id="inpImportBase" accept=".png,.bmp,image/png,image/bmp">
+          <label class="filelabel" for="inpImportVeg" title="Load an existing _veg image onto the vegetation layer">Import veg…</label>
+          <input type="file" id="inpImportVeg" accept=".png,.bmp,image/png,image/bmp">
+        </div>
+        <div class="btnrow">
+          <button id="btnSaveProj" title="Save both layers + palette as a project file">Save project</button>
+          <label class="filelabel" for="inpLoadProj">Open project…</label>
+          <input type="file" id="inpLoadProj" accept=".pzmap,application/json">
+        </div>
+      </div>
+    </details>
+
+    <details open>
+      <summary>Export</summary>
+      <div class="sec">
+        <div class="btnrow">
+          <button id="expBothBmp" title="Export the base and vegetation maps as 24-bit BMP (the classic WorldEd format)">Export .bmp</button>
+          <button id="expBothPng" title="Export the base and vegetation maps as PNG">Export .png</button>
+        </div>
+        <div class="btnrow adv">
+          <button id="expBasePng" title="Export only the base map as PNG">Base .png</button>
+          <button id="expVegPng" title="Export only the vegetation map as PNG">Veg .png</button>
+        </div>
+        <div class="btnrow adv">
+          <button id="expBaseBmp" title="Export only the base map as 24-bit BMP">Base .bmp</button>
+          <button id="expVegBmp" title="Export only the vegetation map as 24-bit BMP">Veg .bmp</button>
+        </div>
+        <div class="hint" style="font-size:11px;color:var(--dim)">
+          Exports are pixel exact. The vegetation file is named <b><span id="vegNamePreview">mymap_veg</span></b>, which WorldEd expects.
+        </div>
+      </div>
+    </details>
+
+    <details open>
+      <summary>Layers</summary>
+      <div class="sec">
+        <div class="btnrow adv">
+          <button id="btnAddBaseLayer" title="Add a new base-map layer">+ Base layer</button>
+          <button id="btnAddVegLayer" title="Add a new vegetation-map layer">+ Veg layer</button>
+        </div>
+        <div id="layerList"></div>
+        <div class="fieldrow" id="layerOpacityRow">
+          <span class="lab">Opacity</span>
+          <input type="range" id="rngLayerOpacity" min="0" max="100" value="100" style="flex:1">
+          <span id="layerOpacityVal" style="min-width:34px;text-align:right;color:var(--dim)">100%</span>
+        </div>
+        <div class="hint" style="font-size:11px;color:var(--dim)">
+          Layers flatten into two images on export: base-map layers become <b>name.bmp</b> and
+          vegetation layers become <b>name_veg.bmp</b>. Opacity is a viewing aid only and does not
+          affect exports. Unpainted areas are transparent.
+        </div>
+      </div>
+    </details>
+
+    <details open>
+      <summary>Settings</summary>
+      <div class="sec">
+        <div class="fieldrow">
+          <span class="lab">Theme</span>
+          <select id="selTheme" style="flex:1">
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+            <option value="midnight">Midnight</option>
+            <option value="forest">Forest</option>
+          </select>
+        </div>
+        <div class="fieldrow">
+          <span class="lab">Mode</span>
+          <select id="selMode" style="flex:1" title="Simple mode hides advanced tools and options">
+            <option value="simple">Simple</option>
+            <option value="advanced">Advanced</option>
+          </select>
+        </div>
+        <label style="display:flex;gap:6px;align-items:flex-start" title="Clicking a swatch from the other group switches layers for you. Custom and extracted colors are never restricted.">
+          <input type="checkbox" id="chkPalLock" checked style="margin-top:2px"> Lock palettes to their layer
+        </label>
+        <div class="hint" style="font-size:11px;color:var(--dim)">
+          Keeps base terrain colors on the base layer and vegetation colors on the vegetation layer.
+        </div>
+        <div class="btnrow">
+          <button id="btnShowWelcome" title="Show the welcome message again">Show welcome message</button>
+        </div>
+      </div>
+    </details>
+
+    <details open>
+      <summary>Palette</summary>
+      <div class="sec">
+        <div class="inline">
+          <div id="curColorChip"></div>
+          <div id="curColorInfo">-</div>
+        </div>
+        <div class="fieldrow adv">
+          <span class="lab">Hex</span>
+          <input type="text" id="inpHex" value="#645C23" style="width:80px">
+          <button id="btnAddCustom" title="Add this exact color to the Custom group">+ Add</button>
+        </div>
+        <div class="fieldrow adv">
+          <label class="filelabel" for="inpPalImg" style="flex:1" title="Load any image, such as the official palette reference, and pick its exact colors">Load palette image…</label>
+          <input type="file" id="inpPalImg" accept=".png,.bmp,.jpg,.jpeg,.gif,.webp,image/png,image/bmp,image/jpeg,image/gif,image/webp">
+        </div>
+        <div id="palPickWrap" class="adv">
+          <canvas id="palPickCanvas" height="140"></canvas>
+          <div id="palZoomRow">
+            <canvas id="palZoom" width="11" height="11"></canvas>
+            <div id="palZoomLabel">Hover the image, click to pick the exact pixel color.</div>
+          </div>
+        </div>
+        <div class="palgroup adv" id="grpExtract" style="display:none">
+          <h4>Extracted from image <span id="extractCount"></span></h4>
+          <div class="swatches" id="palExtract"></div>
+        </div>
+        <div class="palgroup">
+          <h4>Base map</h4>
+          <div class="swatches" id="palBase"></div>
+        </div>
+        <div class="palgroup">
+          <h4>Vegetation map</h4>
+          <div class="swatches" id="palVeg"></div>
+        </div>
+        <div class="palgroup adv">
+          <h4>Custom</h4>
+          <div class="swatches" id="palCustom"></div>
+        </div>
+        <div class="hint adv" style="font-size:11px;color:var(--dim)">Right-click a custom or extracted swatch to remove it. Alt+click the canvas for a quick eyedropper.</div>
+      </div>
+    </details>
+
+    <div id="msg"></div>
+  </aside>
+</main>
+
+<footer>
+  <span id="stCoords">x: -, y: -</span>
+  <span id="stCell">cell: -</span>
+  <span id="stColor" class="adv"><span class="chip" id="stColorChip"></span>-</span>
+  <span id="stLayer">layer: base</span>
+  <span id="stSize"></span>
+  <span style="flex:1"></span>
+  <span id="stZoom">zoom 100%</span>
+</footer>
+
+<div id="welcomeOverlay">
+  <div class="box">
+    <h2>Welcome to PZ Map Studio</h2>
+    <p>This tool is a <b>work in progress</b>. Some features may change and you might run into bugs.</p>
+    <p>Found a bug or have a suggestion? Send it to <b>Dox</b> on Discord: <code>stexo_0</code></p>
+    <p style="color:var(--dim);font-size:12px">Tip: the editor starts in Simple mode. Switch to Advanced in the top right for more tools, importing, and custom palettes.</p>
+    <label style="display:flex;gap:6px;align-items:center;margin:12px 0 10px">
+      <input type="checkbox" id="chkHideWelcome"> Don't show this again
+    </label>
+    <button id="btnWelcomeClose">Got it</button>
+  </div>
+</div>
+
+<div id="placeOverlay">
+  <div class="box">
+    <h2>Place imported image</h2>
+    <p class="hint" id="placeInfo" style="color:var(--dim)"></p>
+    <div id="placeGrid"></div>
+    <p style="margin-top:12px"><button id="placeCancel">Cancel (Esc)</button></p>
+  </div>
+</div>
+
+<div id="helpOverlay">
+  <div class="box">
+    <h2>PZ Map Studio</h2>
+    <p>Draws Project Zomboid world-map images. <b>1 pixel = 1 in-game tile</b> and <b>1 cell = 300×300 px</b>.
+    Everything is drawn with hard pixel edges (no antialiasing, no blending), so WorldEd always recognizes
+    your colors exactly.</p>
+    <h3>Workflow</h3>
+    <p>Paint terrain (roads, grass, dirt, water) on <b>base-map</b> layers and tree or grass cover on
+    <b>vegetation-map</b> layers, then export both files: <code>name.bmp</code> and <code>name_veg.bmp</code>.
+    PNG also works in modern WorldEd builds. Both files must sit in the same folder and share the same
+    extension.</p>
+    <h3>Layers</h3>
+    <p>Every layer belongs to one of two groups: <b>Base map</b> or <b>Vegetation map</b>. Add as many as
+    you like (for example separate layers for roads, water and buildings), rename them by double-clicking,
+    reorder them with the arrows, and toggle each one's visibility. On export, all visible layers in a group
+    flatten into that group's single image. Opacity only affects the preview, not the exported pixels.</p>
+    <p style="margin-top:6px">Tips from the official guide and WorldEd rules:</p>
+    <ul style="margin:4px 0 0 18px">
+      <li>Any base pixel WorldEd does not recognize (including the white background) places <b>no tile</b>.
+      Cover all playable ground with real terrain colors before exporting.</li>
+      <li>Classic forest recipe: flood-fill a vegetation layer with <b>Light long grass</b> (0,255,0),
+      paint <b>black</b> over roads, water, sand and buildings, then add denser tree colors on top.</li>
+      <li>Vegetation colors marked <i>(grass only)</i> only work where the base pixel underneath is one
+      of the three grass colors. Dense forest and the corn colors work anywhere.</li>
+      <li>The <b>palette lock</b> (Settings, on by default) keeps base colors on base layers and
+      vegetation colors on vegetation layers. Clicking a swatch from the other group switches to a
+      matching layer for you. Custom and extracted colors are never restricted.</li>
+      <li>Importing an image smaller than the canvas opens a placement picker so you can choose which
+      cell it lands in. The paste can be undone.</li>
+      <li><b>Simple mode</b> (top right) gives a cleaner, minimal layout. Switch to Advanced for shape
+      tools, importing, custom palettes and per-layer exports.</li>
+    </ul>
+    <h3>Shortcuts</h3>
+    <table>
+      <tr><td><kbd>B</kbd> Brush</td><td><kbd>E</kbd> Eraser</td><td><kbd>L</kbd> Line</td></tr>
+      <tr><td><kbd>D</kbd> Road</td><td><kbd>R</kbd> Rectangle</td><td><kbd>O</kbd> Ellipse</td></tr>
+      <tr><td><kbd>F</kbd> Flood fill</td><td><kbd>T</kbd> Forest spray</td><td><kbd>I</kbd> Eyedropper</td></tr>
+      <tr><td><kbd>C</kbd> Cell select</td><td><kbd>G</kbd> Toggle grid</td><td><kbd>[</kbd> / <kbd>]</kbd> Brush size</td></tr>
+      <tr><td><kbd>Ctrl+Z</kbd> Undo</td><td><kbd>Ctrl+Y</kbd> Redo</td><td><kbd>+</kbd>/<kbd>−</kbd>/<kbd>0</kbd>/<kbd>1</kbd> Zoom</td></tr>
+    </table>
+    <h3>Mouse</h3>
+    <table>
+      <tr><td>Wheel</td><td>Zoom at cursor</td></tr>
+      <tr><td>Space-drag / middle-drag</td><td>Pan</td></tr>
+      <tr><td>Alt+click</td><td>Eyedropper (any tool)</td></tr>
+      <tr><td>Shift+click (brush/eraser)</td><td>Straight line from last stamp</td></tr>
+    </table>
+    <p style="margin-top:12px"><button id="btnHelpClose">Close</button></p>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ============================================================
+   PZ Map Studio: pixel-exact Project Zomboid map image editor.
+   All persistent drawing happens on offscreen canvases at 1:1
+   pixel scale using only integer fillRect / putImageData /
+   unscaled drawImage, so antialiasing cannot occur.
+   ============================================================ */
+
+const CELL = 300;
+const MAX_CELLS = 16;
+
+/* ---------- Official palettes (names → exact RGB) ---------- */
+/* Verified against RingoD123's "One Stop TileZed Mapping Shop" guide and the
+   default Rules.txt shipped with WorldEd (timbaker/pzworlded). */
+const BUILTIN_BASE = [
+  ['Dark grass',      90, 100, 35],
+  ['Medium grass',   117, 117, 47],
+  ['Light grass',    145, 135, 60],
+  ['Sand',           210, 200, 160],
+  ['Light asphalt',  165, 160, 140],
+  ['Medium asphalt', 120, 120, 120],
+  ['Dark asphalt (main roads)', 100, 100, 100],
+  ['Dark pothole',   110, 100, 100],
+  ['Light pothole',  130, 120, 120],
+  ['Gravel dirt',    140,  70, 15],
+  ['Dirt',           120,  70, 20],
+  ['Dirt grass',      80,  55, 20],
+  ['Water',            0, 138, 255],
+  ['None / void (black)', 0, 0, 0],
+  ['Unpainted background (no tile)', 255, 255, 255],
+];
+/* Vegetation colors marked (grass only) require the base pixel underneath to be
+   one of the three grass colors, or WorldEd skips them. */
+const BUILTIN_VEG = [
+  ['No vegetation (bg)', 0, 0, 0],
+  ['Dense forest',          255, 0, 0],
+  ['Dense trees + grass (grass only)', 200, 0, 0],
+  ['Trees + grass (grass only)',       127, 0, 0],
+  ['Fir trees + grass (grass only)',    64, 0, 0],
+  ['Grass + few trees (grass only)',     0, 128, 0],
+  ['Light long grass (grass only)',      0, 255, 0],
+  ['Bushes, grass, few trees (grass only)', 255, 0, 255],
+  ['Dense bushes + grass (grass only)', 200, 0, 200],
+  ['Bushes + grass (grass only)',       150, 0, 200],
+  ['Sparse bushes + grass (grass only)',100, 0, 200],
+  ['Farm corn, dead',       255, 128, 0],
+  ['Farm corn 2, dead',     220, 100, 0],
+];
+
+const COLOR_NAMES = new Map();
+for (const [n, r, g, b] of BUILTIN_BASE) COLOR_NAMES.set(`${r},${g},${b}`, n);
+for (const [n, r, g, b] of BUILTIN_VEG) if (!COLOR_NAMES.has(`${r},${g},${b}`)) COLOR_NAMES.set(`${r},${g},${b}`, n + ' (veg)');
+
+const BASE_KEYS = new Set(BUILTIN_BASE.map(([n, r, g, b]) => `${r},${g},${b}`));
+const VEG_KEYS = new Set(BUILTIN_VEG.map(([n, r, g, b]) => `${r},${g},${b}`));
+/* 'base' / 'veg' if the color belongs exclusively to one official palette,
+   null if it's in both (black) or is a custom color, which go anywhere. */
+function classifyColor(c) {
+  const key = c.join(',');
+  const inBase = BASE_KEYS.has(key), inVeg = VEG_KEYS.has(key);
+  if (inBase && !inVeg) return 'base';
+  if (inVeg && !inBase) return 'veg';
+  return null;
+}
+/* Palette lock: with the setting on, official colors can only be painted on
+   their own layer. Returns true (and explains why) when painting must stop. */
+function paintBlocked() {
+  if (!state.paletteLock) return false;
+  const cls = classifyColor(state.color);
+  const g = activeGroup();
+  if (cls && cls !== g) {
+    const nm = COLOR_NAMES.get(state.color.join(',')) || 'This color';
+    setMsg(`🔒 ${nm} is a ${GROUP_LABEL[cls]}-map color and a ${GROUP_LABEL[g]} layer is active. Switch layers or turn off the lock in Settings.`);
+    return true;
+  }
+  return false;
+}
+
+/* ---------- State ---------- */
+const state = {
+  cellsX: 2, cellsY: 2, W: 600, H: 600,
+  zoom: 1, panX: 40, panY: 40,
+  tool: 'brush', prevTool: null,
+  brushSize: 8, brushShape: 'square',
+  roadWidth: 6, density: 40,
+  rectMode: 'filled',
+  color: [100, 100, 100],
+  activeLayerId: null,
+  showGrid: true, showMinor: false, showPixGrid: true,
+  paletteLock: true,
+  spaceDown: false,
+};
+
+const ZOOM_STEPS = [0.125, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24, 32];
+
+/* ---------- Layers ---------- */
+function makeCanvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  return c;
+}
+/* Layers belong to one of two GROUPS: 'base' (flattens to name.bmp) and
+   'veg' (flattens to name_veg.bmp). Each layer is a transparent canvas;
+   painting writes exact RGB at alpha 255, erasing clears to alpha 0, so
+   compositing (top opaque pixel wins) never blends. groupLayers holds every
+   layer; array order within a group is its stacking order (index 0 = bottom).
+   The two group backgrounds (white for base, black for veg) exist only at
+   export/flatten time, never on the layer canvases. */
+const GROUP_BG = { base: [255, 255, 255], veg: [0, 0, 0] };
+const GROUP_LABEL = { base: 'base', veg: 'vegetation' };
+let layerSeq = 0;
+const groupLayers = [];
+let preview = null, previewCtx = null;      // tool preview, map resolution
+let preStroke = null, preStrokeCtx = null;  // snapshot for undo patches
+
+function makeLayerObj(group, name) {
+  const c = makeCanvas(state.W, state.H);
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingEnabled = false;
+  return { id: ++layerSeq, group, name, visible: true, opacity: 1, canvas: c, ctx };
+}
+function layerById(id) { return groupLayers.find(L => L.id === id); }
+function activeLayer() { return layerById(state.activeLayerId) || null; }
+function activeGroup() { const L = activeLayer(); return L ? L.group : 'base'; }
+function groupOf(group) { return groupLayers.filter(L => L.group === group); }
+function remakeScratch(w, h) {
+  preview = makeCanvas(w, h);
+  previewCtx = preview.getContext('2d');
+  previewCtx.imageSmoothingEnabled = false;
+  preStroke = makeCanvas(w, h);
+  preStrokeCtx = preStroke.getContext('2d', { willReadFrequently: true });
+}
+function initLayers(w, h) {
+  groupLayers.length = 0;
+  layerSeq = 0;
+  const base = makeLayerObj('base', 'Base');
+  const veg = makeLayerObj('veg', 'Vegetation');
+  groupLayers.push(base, veg);
+  state.activeLayerId = base.id;
+  remakeScratch(w, h);
+}
+
+function cssRGB([r, g, b]) { return `rgb(${r},${g},${b})`; }
+function hexOf([r, g, b]) { return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase(); }
+
+/* ---------- Undo ---------- */
+const undoStack = [], redoStack = [];
+const UNDO_CAP = 30;
+let strokeLayer = null, dirty = null;
+let docDirty = false;   // true whenever the map holds unsaved user content
+
+function beginStroke(layerId) {
+  const L = layerById(layerId);
+  if (!L) { strokeLayer = null; return; }
+  strokeLayer = layerId;
+  dirty = null;
+  preStrokeCtx.clearRect(0, 0, state.W, state.H);
+  preStrokeCtx.drawImage(L.canvas, 0, 0);
+}
+function markDirty(x, y, w, h) {
+  const x0 = Math.max(0, Math.floor(x)), y0 = Math.max(0, Math.floor(y));
+  const x1 = Math.min(state.W, Math.ceil(x + w)), y1 = Math.min(state.H, Math.ceil(y + h));
+  if (x1 <= x0 || y1 <= y0) return;
+  if (!dirty) dirty = { x0, y0, x1, y1 };
+  else {
+    dirty.x0 = Math.min(dirty.x0, x0); dirty.y0 = Math.min(dirty.y0, y0);
+    dirty.x1 = Math.max(dirty.x1, x1); dirty.y1 = Math.max(dirty.y1, y1);
+  }
+}
+function endStroke() {
+  if (!strokeLayer) return;
+  const L = layerById(strokeLayer);
+  if (dirty && L) {
+    const { x0, y0, x1, y1 } = dirty;
+    const w = x1 - x0, h = y1 - y0;
+    const before = preStrokeCtx.getImageData(x0, y0, w, h);
+    const after = L.ctx.getImageData(x0, y0, w, h);
+    undoStack.push({ layerId: strokeLayer, x: x0, y: y0, before, after });
+    if (undoStack.length > UNDO_CAP) undoStack.shift();
+    redoStack.length = 0;
+    docDirty = true;
+    updateUndoButtons();
+  }
+  strokeLayer = null; dirty = null;
+  requestRender();
+}
+function applyPatch(entry, img) {
+  const L = layerById(entry.layerId);
+  if (L) L.ctx.putImageData(img, entry.x, entry.y);
+}
+function undo() {
+  const e = undoStack.pop();
+  if (!e) return;
+  applyPatch(e, e.before);
+  redoStack.push(e);
+  updateUndoButtons(); requestRender();
+}
+function redo() {
+  const e = redoStack.pop();
+  if (!e) return;
+  applyPatch(e, e.after);
+  undoStack.push(e);
+  updateUndoButtons(); requestRender();
+}
+function clearHistory() {
+  undoStack.length = 0; redoStack.length = 0;
+  updateUndoButtons();
+}
+function updateUndoButtons() {
+  document.getElementById('btnUndo').disabled = undoStack.length === 0;
+  document.getElementById('btnRedo').disabled = redoStack.length === 0;
+}
+
+/* ---------- Brush stamps (pre-rendered, hard-edged) ---------- */
+const stampCache = new Map();
+function roundSpans(size) {
+  // rows of [xStart, width] for a hard-edged circle filling a size×size box
+  const spans = [];
+  const c = size / 2, r = size / 2;
+  for (let y = 0; y < size; y++) {
+    const dy = y + 0.5 - c;
+    const inside = r * r - dy * dy;
+    if (inside <= 0) { spans.push(null); continue; }
+    const dx = Math.sqrt(inside);
+    const x0 = Math.max(0, Math.ceil(c - dx - 0.5));
+    const x1 = Math.min(size - 1, Math.floor(c + dx - 0.5));
+    spans.push(x1 >= x0 ? [x0, x1 - x0 + 1] : null);
+  }
+  return spans;
+}
+function getStamp(size, shape, color) {
+  const key = `${size}|${shape}|${color[0]},${color[1]},${color[2]}`;
+  let s = stampCache.get(key);
+  if (s) return s;
+  const c = makeCanvas(size, size);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = cssRGB(color);
+  if (shape === 'square' || size <= 2) {
+    ctx.fillRect(0, 0, size, size);
+  } else {
+    const spans = roundSpans(size);
+    for (let y = 0; y < size; y++) if (spans[y]) ctx.fillRect(spans[y][0], y, spans[y][1], 1);
+  }
+  if (stampCache.size > 100) stampCache.clear();
+  stampCache.set(key, c);
+  return s = c;
+}
+function stampAt(ctx, stamp, x, y, track) {
+  const o = stamp.width >> 1;
+  ctx.drawImage(stamp, x - o, y - o);
+  if (track) markDirty(x - o, y - o, stamp.width, stamp.width);
+}
+function bresenham(x0, y0, x1, y1, cb) {
+  let dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
+  const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let err = dx + dy;
+  for (;;) {
+    cb(x0, y0);
+    if (x0 === x1 && y0 === y1) break;
+    const e2 = 2 * err;
+    if (e2 >= dy) { err += dy; x0 += sx; }
+    if (e2 <= dx) { err += dx; y0 += sy; }
+  }
+}
+function stampLine(ctx, stamp, x0, y0, x1, y1, track) {
+  bresenham(x0, y0, x1, y1, (x, y) => stampAt(ctx, stamp, x, y, track));
+}
+
+/* ---------- Shape rasterizers (integer-only, hard-edged) ---------- */
+function drawRectShape(ctx, x0, y0, x1, y1, mode, t, color, track) {
+  const xa = Math.min(x0, x1), ya = Math.min(y0, y1);
+  const w = Math.abs(x1 - x0) + 1, h = Math.abs(y1 - y0) + 1;
+  ctx.fillStyle = cssRGB(color);
+  if (mode === 'filled' || w <= 2 * t || h <= 2 * t) {
+    ctx.fillRect(xa, ya, w, h);
+  } else {
+    ctx.fillRect(xa, ya, w, t);
+    ctx.fillRect(xa, ya + h - t, w, t);
+    ctx.fillRect(xa, ya + t, t, h - 2 * t);
+    ctx.fillRect(xa + w - t, ya + t, t, h - 2 * t);
+  }
+  if (track) markDirty(xa, ya, w, h);
+}
+function ellipseSpans(xa, ya, w, h) {
+  // per-row [xmin, xmax] (inclusive) for a hard-edged ellipse in the bbox
+  const spans = [];
+  const cx = xa + w / 2, cy = ya + h / 2, rx = w / 2, ry = h / 2;
+  for (let y = ya; y < ya + h; y++) {
+    const ny = (y + 0.5 - cy) / ry;
+    const inside = 1 - ny * ny;
+    if (inside <= 0) { spans.push(null); continue; }
+    const dx = rx * Math.sqrt(inside);
+    const x0 = Math.max(xa, Math.ceil(cx - dx - 0.5));
+    const x1 = Math.min(xa + w - 1, Math.floor(cx + dx - 0.5));
+    spans.push(x1 >= x0 ? [x0, x1] : null);
+  }
+  return spans;
+}
+function drawEllipseShape(ctx, x0, y0, x1, y1, mode, t, color, track) {
+  const xa = Math.min(x0, x1), ya = Math.min(y0, y1);
+  const w = Math.abs(x1 - x0) + 1, h = Math.abs(y1 - y0) + 1;
+  ctx.fillStyle = cssRGB(color);
+  const outer = ellipseSpans(xa, ya, w, h);
+  let inner = null;
+  if (mode === 'outline' && w > 2 * t && h > 2 * t) {
+    inner = ellipseSpans(xa + t, ya + t, w - 2 * t, h - 2 * t);
+  }
+  for (let i = 0; i < outer.length; i++) {
+    const o = outer[i];
+    if (!o) continue;
+    const y = ya + i;
+    const inIdx = i - t;
+    const inn = inner && inIdx >= 0 && inIdx < inner.length ? inner[inIdx] : null;
+    if (!inn) {
+      ctx.fillRect(o[0], y, o[1] - o[0] + 1, 1);
+    } else {
+      if (inn[0] > o[0]) ctx.fillRect(o[0], y, inn[0] - o[0], 1);
+      if (o[1] > inn[1]) ctx.fillRect(inn[1] + 1, y, o[1] - inn[1], 1);
+    }
+  }
+  if (track) markDirty(xa, ya, w, h);
+}
+
+/* ---------- Flood fill (exact color match, scanline) ---------- */
+function floodFill(ctx, sx, sy, color) {
+  const { W, H } = state;
+  if (sx < 0 || sy < 0 || sx >= W || sy >= H) return false;
+  const id = ctx.getImageData(0, 0, W, H);
+  const d = id.data;
+  const idx = (sy * W + sx) * 4;
+  const tr = d[idx], tg = d[idx + 1], tb = d[idx + 2], ta = d[idx + 3];
+  const [fr, fg, fb] = color;
+  if (tr === fr && tg === fg && tb === fb && ta === 255) return false;
+  const stack = [[sx, sy]];
+  let minX = sx, maxX = sx, minY = sy, maxY = sy;
+  // match includes alpha, so transparent regions are their own fillable area
+  const match = i => d[i] === tr && d[i + 1] === tg && d[i + 2] === tb && d[i + 3] === ta;
+  const set = i => { d[i] = fr; d[i + 1] = fg; d[i + 2] = fb; d[i + 3] = 255; };
+  while (stack.length) {
+    const [px, py] = stack.pop();
+    let x = px;
+    let i = (py * W + x) * 4;
+    while (x >= 0 && match(i)) { x--; i -= 4; }
+    x++; i += 4;
+    let spanUp = false, spanDown = false;
+    while (x < W && match(i)) {
+      set(i);
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (py < minY) minY = py; if (py > maxY) maxY = py;
+      if (py > 0) {
+        const up = i - W * 4;
+        if (match(up)) { if (!spanUp) { stack.push([x, py - 1]); spanUp = true; } }
+        else spanUp = false;
+      }
+      if (py < H - 1) {
+        const dn = i + W * 4;
+        if (match(dn)) { if (!spanDown) { stack.push([x, py + 1]); spanDown = true; } }
+        else spanDown = false;
+      }
+      x++; i += 4;
+    }
+  }
+  ctx.putImageData(id, 0, 0);
+  markDirty(minX, minY, maxX - minX + 1, maxY - minY + 1);
+  return true;
+}
+
+/* ---------- Spray (forest) ---------- */
+function sprayAt(ctx, x, y, size, shape, density, color) {
+  const r = size / 2;
+  const area = shape === 'square' ? size * size : Math.PI * r * r;
+  const n = Math.max(1, Math.round(area * density / 100 * 0.12));
+  ctx.fillStyle = cssRGB(color);
+  const o = Math.floor(size / 2);
+  for (let k = 0; k < n; k++) {
+    let dx, dy, ok = false;
+    for (let t = 0; t < 8 && !ok; t++) {
+      dx = Math.floor(Math.random() * size);
+      dy = Math.floor(Math.random() * size);
+      if (shape === 'square') ok = true;
+      else {
+        const ddx = dx + 0.5 - r, ddy = dy + 0.5 - r;
+        ok = ddx * ddx + ddy * ddy <= r * r;
+      }
+    }
+    if (!ok) continue;
+    ctx.fillRect(x - o + dx, y - o + dy, 1, 1);
+  }
+  markDirty(x - o, y - o, size, size);
+}
+
+/* ---------- Palette ---------- */
+const customColors = [];
+const extractedColors = [];
+let palImageData = null;   // exact pixels of the uploaded palette image
+let palImageCanvas = null;
+
+function setColor(c, fromName) {
+  state.color = [c[0], c[1], c[2]].map(v => Math.min(255, Math.max(0, Math.round(v) || 0)));
+  const chip = document.getElementById('curColorChip');
+  chip.style.background = cssRGB(state.color);
+  const key = state.color.join(',');
+  const name = fromName || COLOR_NAMES.get(key) || '';
+  document.getElementById('curColorInfo').innerHTML =
+    `${name ? '<b>' + escapeHtml(name) + '</b><br>' : ''}rgb(${key})<br>${hexOf(state.color)}`;
+  document.getElementById('inpHex').value = hexOf(state.color);
+  renderPalettes();
+}
+function escapeHtml(s) { return s.replace(/[<>&"]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[m])); }
+
+function makeSwatch(color, name, removable, group, layerGroup) {
+  const el = document.createElement('div');
+  el.className = 'sw';
+  el.style.background = cssRGB(color);
+  el.title = `${name ? name + ': ' : ''}rgb(${color.join(',')})  ${hexOf(color)}`;
+  if (color.join(',') === state.color.join(',')) el.classList.add('sel');
+  el.addEventListener('click', () => {
+    if (state.paletteLock && layerGroup && layerGroup !== activeGroup() && classifyColor(color) === layerGroup) {
+      activateGroupTop(layerGroup);
+      setMsg(`Switched to a ${GROUP_LABEL[layerGroup]} layer to match the palette (lock is on).`);
+    }
+    setColor(color, name);
+  });
+  if (removable) {
+    el.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      const arr = group === 'custom' ? customColors : extractedColors;
+      const i = arr.findIndex(c => c.color.join(',') === color.join(','));
+      if (i >= 0) { arr.splice(i, 1); renderPalettes(); }
+    });
+  }
+  return el;
+}
+function renderPalettes() {
+  const pb = document.getElementById('palBase'); pb.innerHTML = '';
+  for (const [n, r, g, b] of BUILTIN_BASE) pb.appendChild(makeSwatch([r, g, b], n, false, null, 'base'));
+  const pv = document.getElementById('palVeg'); pv.innerHTML = '';
+  for (const [n, r, g, b] of BUILTIN_VEG) pv.appendChild(makeSwatch([r, g, b], n, false, null, 'veg'));
+  const pc = document.getElementById('palCustom'); pc.innerHTML = '';
+  for (const c of customColors) pc.appendChild(makeSwatch(c.color, c.name, true, 'custom'));
+  const pe = document.getElementById('palExtract');
+  const grp = document.getElementById('grpExtract');
+  pe.innerHTML = '';
+  grp.style.display = extractedColors.length ? '' : 'none';
+  for (const c of extractedColors) pe.appendChild(makeSwatch(c.color, c.name, true, 'extract'));
+  document.getElementById('extractCount').textContent = extractedColors.length ? `(${extractedColors.length})` : '';
+}
+function parseHex(s) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(s.trim());
+  if (!m) return null;
+  const v = parseInt(m[1], 16);
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+}
+function addCustom(color) {
+  if (!customColors.some(c => c.color.join(',') === color.join(','))) {
+    customColors.push({ color, name: '' });
+  }
+  renderPalettes();
+}
+function addExtracted(color, count) {
+  if (!extractedColors.some(c => c.color.join(',') === color.join(','))) {
+    extractedColors.push({ color, name: count ? `${count} px` : '' });
+  }
+}
+
+/* Exact image decode: block browser color management so pixel values
+   survive byte-for-byte. Returns {bmp, exact}: exact=false means the
+   fallback <img> path ran, where profile-tagged images may get
+   color-managed (shifted bytes), so callers must warn the user. */
+async function decodeExact(fileOrBlob) {
+  try {
+    const bmp = await createImageBitmap(fileOrBlob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    return { bmp, exact: true };
+  } catch (e) {
+    const bmp = await new Promise((res, rej) => {
+      const url = URL.createObjectURL(fileOrBlob);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); res(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Could not decode image.')); };
+      img.src = url;
+    });
+    return { bmp, exact: false };
+  }
+}
+const INEXACT_WARN = 'Warning: this browser may have color-managed the image, so verify colors with the eyedropper';
+/* Vector formats (SVG) rasterize with antialiased edges, so never allow them. */
+const RASTER_TYPES = ['image/png', 'image/bmp', 'image/x-ms-bmp', 'image/jpeg', 'image/gif', 'image/webp'];
+function checkRaster(file) {
+  if (file.type && !RASTER_TYPES.includes(file.type)) {
+    setMsg(`Unsupported format "${file.type}". Use PNG or BMP, since vector formats would antialias.`);
+    return false;
+  }
+  return true;
+}
+function bitmapToImageData(bmp) {
+  const c = makeCanvas(bmp.width, bmp.height);
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(bmp, 0, 0);
+  return { canvas: c, imageData: ctx.getImageData(0, 0, bmp.width, bmp.height) };
+}
+
+async function loadPaletteImage(file) {
+  if (!checkRaster(file)) return;
+  const { bmp, exact } = await decodeExact(file);
+  const { canvas, imageData } = bitmapToImageData(bmp);
+  palImageCanvas = canvas;
+  palImageData = imageData;
+  // Extract unique colors by frequency
+  const counts = new Map();
+  const d = imageData.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 255) continue; // ignore transparent pixels
+    const key = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2];
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  extractedColors.length = 0;
+  const cap = 256;
+  for (let i = 0; i < Math.min(cap, sorted.length); i++) {
+    const k = sorted[i][0];
+    addExtracted([(k >> 16) & 255, (k >> 8) & 255, k & 255], sorted[i][1]);
+  }
+  renderPalettes();
+  const warn = exact ? '' : ` ${INEXACT_WARN}.`;
+  setMsg((sorted.length > cap
+    ? `Palette image: ${sorted.length} unique colors, showing the ${cap} most used. Click the image to pick any exact pixel.`
+    : `Palette image loaded: ${sorted.length} exact colors extracted.`) + warn);
+  // Show picker preview
+  const wrap = document.getElementById('palPickWrap');
+  wrap.style.display = 'flex';
+  drawPalPreview();
+}
+function drawPalPreview() {
+  if (!palImageCanvas) return;
+  const cv = document.getElementById('palPickCanvas');
+  const cssW = cv.clientWidth || 240;
+  const scale = Math.min(cssW / palImageCanvas.width, 140 / palImageCanvas.height);
+  cv.width = Math.max(1, Math.round(palImageCanvas.width * Math.min(scale, 8)));
+  cv.height = Math.max(1, Math.round(palImageCanvas.height * Math.min(scale, 8)));
+  const ctx = cv.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.drawImage(palImageCanvas, 0, 0, cv.width, cv.height);
+}
+function palPickAt(e, apply) {
+  if (!palImageData) return;
+  const cv = document.getElementById('palPickCanvas');
+  const r = cv.getBoundingClientRect();
+  const px = Math.floor((e.clientX - r.left) / r.width * palImageCanvas.width);
+  const py = Math.floor((e.clientY - r.top) / r.height * palImageCanvas.height);
+  if (px < 0 || py < 0 || px >= palImageCanvas.width || py >= palImageCanvas.height) return;
+  const i = (py * palImageCanvas.width + px) * 4;
+  const d = palImageData.data;
+  const color = [d[i], d[i + 1], d[i + 2]];
+  const opaque = d[i + 3] === 255;
+  // zoom lens: 11×11 source pixels
+  const z = document.getElementById('palZoom');
+  const zctx = z.getContext('2d');
+  zctx.imageSmoothingEnabled = false;
+  zctx.clearRect(0, 0, 11, 11);
+  zctx.drawImage(palImageCanvas, px - 5, py - 5, 11, 11, 0, 0, 11, 11);
+  zctx.fillStyle = '#fff'; zctx.fillRect(5, 5, 1, 1);
+  document.getElementById('palZoomLabel').innerHTML =
+    `(${px}, ${py})<br>rgb(${color.join(',')})<br>${hexOf(color)}${opaque ? '' : '<br>⚠ not opaque'}`;
+  if (apply) {
+    if (!opaque) { setMsg('That pixel is not fully opaque, so it was ignored to keep colors exact.'); return; }
+    addExtracted(color); setColor(color); renderPalettes();
+  }
+}
+
+/* ---------- View / rendering ---------- */
+const view = document.getElementById('view');
+const vctx = view.getContext('2d');
+let viewW = 0, viewH = 0, dpr = 1;
+let themeCanvasBg = '#14161a', themeCanvasFrame = '#3c4048', themeGridMinor = 'rgba(255,255,255,0.10)';
+let needRender = true;
+function requestRender() { needRender = true; }
+
+function resizeView() {
+  const wrap = document.getElementById('viewwrap');
+  dpr = window.devicePixelRatio || 1;
+  viewW = wrap.clientWidth; viewH = wrap.clientHeight;
+  view.width = Math.max(1, Math.round(viewW * dpr));
+  view.height = Math.max(1, Math.round(viewH * dpr));
+  requestRender();
+}
+
+function screenToMap(mx, my) {
+  return [Math.floor((mx - state.panX) / state.zoom), Math.floor((my - state.panY) / state.zoom)];
+}
+function inMap(x, y) { return x >= 0 && y >= 0 && x < state.W && y < state.H; }
+
+let hover = null;      // [mapX, mapY] or null
+let dragOp = null;     // active pointer operation
+let roadPoints = [];   // road polyline (map coords)
+let cellSel = null;    // {x0,y0,x1,y1} cell coords inclusive
+let lastStamp = null;  // for shift+click connect
+
+function snap45(x0, y0, x1, y1) {
+  const dx = x1 - x0, dy = y1 - y0;
+  const ang = Math.atan2(dy, dx);
+  const s = Math.round(ang / (Math.PI / 4)) * (Math.PI / 4);
+  const len = Math.round(Math.hypot(dx, dy));
+  const c = Math.cos(s), sn = Math.sin(s);
+  // keep axis-aligned/diagonal exact
+  return [x0 + Math.round(len * c), y0 + Math.round(len * sn)];
+}
+
+function drawToolPreview() {
+  previewCtx.clearRect(0, 0, state.W, state.H);
+  const t = state.tool;
+  const col = state.color;
+  if (t === 'road') {
+    if (roadPoints.length) {
+      const stamp = getStamp(state.roadWidth, state.brushShape, col);
+      for (let i = 0; i < roadPoints.length - 1; i++) {
+        stampLine(previewCtx, stamp, roadPoints[i][0], roadPoints[i][1], roadPoints[i + 1][0], roadPoints[i + 1][1], false);
+      }
+      if (hover) {
+        const last = roadPoints[roadPoints.length - 1];
+        let [hx, hy] = hover;
+        if (shiftHeld) [hx, hy] = snap45(last[0], last[1], hx, hy);
+        stampLine(previewCtx, stamp, last[0], last[1], hx, hy, false);
+      }
+    } else if (hover) {
+      stampAt(previewCtx, getStamp(state.roadWidth, state.brushShape, col), hover[0], hover[1], false);
+    }
+    return;
+  }
+  if (dragOp && dragOp.kind === 'shape') {
+    const st = dragOp.tool;
+    const [sx, sy] = dragOp.start;
+    let [ex, ey] = dragOp.cur;
+    if (shiftHeld && st === 'line') [ex, ey] = snap45(sx, sy, ex, ey);
+    if (st === 'line') {
+      stampLine(previewCtx, getStamp(state.brushSize, state.brushShape, col), sx, sy, ex, ey, false);
+    } else if (st === 'rect') {
+      drawRectShape(previewCtx, sx, sy, ex, ey, state.rectMode, state.brushSize, col, false);
+    } else if (st === 'ellipse') {
+      drawEllipseShape(previewCtx, sx, sy, ex, ey, state.rectMode, state.brushSize, col, false);
+    }
+    return;
+  }
+  if (hover && !dragOp) {
+    if (t === 'brush' || t === 'spray' || t === 'line') {
+      stampAt(previewCtx, getStamp(state.brushSize, state.brushShape, col), hover[0], hover[1], false);
+    } else if (t === 'eraser') {
+      // neutral gray footprint (the eraser clears to transparent, it has no color)
+      stampAt(previewCtx, getStamp(state.brushSize, state.brushShape, [150, 150, 150]), hover[0], hover[1], false);
+    }
+  }
+}
+
+function render() {
+  if (!needRender || !preview) return;
+  needRender = false;
+  vctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  vctx.imageSmoothingEnabled = false;
+  vctx.fillStyle = themeCanvasBg;
+  vctx.fillRect(0, 0, viewW, viewH);
+
+  const z = state.zoom;
+  // snap pan to device pixels for crispness
+  const panX = Math.round(state.panX * dpr) / dpr;
+  const panY = Math.round(state.panY * dpr) / dpr;
+  const sw = state.W * z, sh = state.H * z;
+
+  // canvas backdrop (behind the map)
+  vctx.fillStyle = themeCanvasFrame;
+  vctx.fillRect(panX - 1, panY - 1, sw + 2, sh + 2);
+
+  // base map background (white = unpainted), then base layers, then veg layers on top
+  vctx.fillStyle = '#ffffff';
+  vctx.fillRect(panX, panY, sw, sh);
+  for (const L of groupOf('base')) {
+    if (!L.visible) continue;
+    vctx.globalAlpha = L.opacity;
+    vctx.drawImage(L.canvas, panX, panY, sw, sh);
+  }
+  for (const L of groupOf('veg')) {
+    if (!L.visible) continue;
+    vctx.globalAlpha = L.opacity;
+    vctx.drawImage(L.canvas, panX, panY, sw, sh);
+  }
+  vctx.globalAlpha = 1;
+
+  // tool preview
+  drawToolPreview();
+  vctx.globalAlpha = 0.55;
+  vctx.drawImage(preview, panX, panY, sw, sh);
+  vctx.globalAlpha = 1;
+
+  // grids
+  const x0v = Math.max(0, Math.floor(-panX / z)), x1v = Math.min(state.W, Math.ceil((viewW - panX) / z));
+  const y0v = Math.max(0, Math.floor(-panY / z)), y1v = Math.min(state.H, Math.ceil((viewH - panY) / z));
+  vctx.lineWidth = 1;
+  if (state.showPixGrid && z >= 8) {
+    vctx.strokeStyle = 'rgba(128,128,128,0.18)';
+    vctx.beginPath();
+    for (let x = x0v; x <= x1v; x++) { const sx = Math.round(panX + x * z) + .5; vctx.moveTo(sx, panY + y0v * z); vctx.lineTo(sx, panY + y1v * z); }
+    for (let y = y0v; y <= y1v; y++) { const sy = Math.round(panY + y * z) + .5; vctx.moveTo(panX + x0v * z, sy); vctx.lineTo(panX + x1v * z, sy); }
+    vctx.stroke();
+  }
+  if (state.showMinor && 10 * z >= 6) {
+    vctx.strokeStyle = themeGridMinor;
+    vctx.beginPath();
+    for (let x = Math.ceil(x0v / 10) * 10; x <= x1v; x += 10) { const sx = Math.round(panX + x * z) + .5; vctx.moveTo(sx, panY + y0v * z); vctx.lineTo(sx, panY + y1v * z); }
+    for (let y = Math.ceil(y0v / 10) * 10; y <= y1v; y += 10) { const sy = Math.round(panY + y * z) + .5; vctx.moveTo(panX + x0v * z, sy); vctx.lineTo(panX + x1v * z, sy); }
+    vctx.stroke();
+  }
+  if (state.showGrid) {
+    vctx.strokeStyle = 'rgba(232,163,61,0.5)';
+    vctx.beginPath();
+    for (let x = 0; x <= state.W; x += CELL) { if (x < x0v - CELL || x > x1v + CELL) continue; const sx = Math.round(panX + x * z) + .5; vctx.moveTo(sx, panY); vctx.lineTo(sx, panY + sh); }
+    for (let y = 0; y <= state.H; y += CELL) { if (y < y0v - CELL || y > y1v + CELL) continue; const sy = Math.round(panY + y * z) + .5; vctx.moveTo(panX, sy); vctx.lineTo(panX + sw, sy); }
+    vctx.stroke();
+  }
+
+  // cell selection overlay
+  if (cellSel) {
+    const x = panX + cellSel.x0 * CELL * z, y = panY + cellSel.y0 * CELL * z;
+    const w = (cellSel.x1 - cellSel.x0 + 1) * CELL * z, h = (cellSel.y1 - cellSel.y0 + 1) * CELL * z;
+    vctx.fillStyle = 'rgba(77,163,255,0.12)';
+    vctx.fillRect(x, y, w, h);
+    vctx.strokeStyle = 'rgba(77,163,255,0.9)';
+    vctx.lineWidth = 2;
+    vctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    vctx.lineWidth = 1;
+  }
+  // hovered cell outline (cell tool)
+  if (state.tool === 'cell' && hover && inMap(hover[0], hover[1])) {
+    const cx = Math.floor(hover[0] / CELL), cy = Math.floor(hover[1] / CELL);
+    vctx.strokeStyle = 'rgba(77,163,255,0.5)';
+    vctx.strokeRect(panX + cx * CELL * z + .5, panY + cy * CELL * z + .5, CELL * z - 1, CELL * z - 1);
+  }
+  // road anchor points
+  if (state.tool === 'road' && roadPoints.length) {
+    vctx.fillStyle = '#4da3ff';
+    for (const [px, py] of roadPoints) {
+      vctx.fillRect(panX + px * z - 2, panY + py * z - 2, 5, 5);
+    }
+  }
+
+  document.getElementById('zoomLabel').textContent = Math.round(z * 100) + '%';
+  document.getElementById('stZoom').textContent = 'zoom ' + Math.round(z * 100) + '%';
+}
+(function loop() { render(); requestAnimationFrame(loop); })();
+
+/* ---------- Zoom / pan ---------- */
+function setZoom(nz, cx, cy) {
+  nz = Math.max(ZOOM_STEPS[0], Math.min(ZOOM_STEPS[ZOOM_STEPS.length - 1], nz));
+  if (cx === undefined) { cx = viewW / 2; cy = viewH / 2; }
+  state.panX = cx - (cx - state.panX) * (nz / state.zoom);
+  state.panY = cy - (cy - state.panY) * (nz / state.zoom);
+  state.zoom = nz;
+  requestRender();
+}
+function zoomStep(dir, cx, cy) {
+  const z = state.zoom;
+  let i = ZOOM_STEPS.findIndex(s => s >= z - 1e-9);
+  if (i < 0) i = ZOOM_STEPS.length - 1;
+  if (dir > 0) i = Math.min(ZOOM_STEPS.length - 1, (ZOOM_STEPS[i] <= z + 1e-9 ? i + 1 : i));
+  else i = Math.max(0, i - 1);
+  setZoom(ZOOM_STEPS[i], cx, cy);
+}
+function zoomFit() {
+  const pad = 24;
+  const z = Math.min((viewW - pad * 2) / state.W, (viewH - pad * 2) / state.H);
+  let best = ZOOM_STEPS[0];
+  for (const s of ZOOM_STEPS) if (s <= z) best = s;
+  state.zoom = best;
+  state.panX = (viewW - state.W * best) / 2;
+  state.panY = (viewH - state.H * best) / 2;
+  requestRender();
+}
+
+/* ---------- Tools: pointer handling ---------- */
+let shiftHeld = false;
+let sprayTimer = null;
+
+/* Paint one brush action onto ctx: a dot at (x,y), or a line from `from`.
+   Eraser clears to transparent via destination-out (hard-edged, no blend). */
+function brushStroke(ctx, from, x, y, erase) {
+  const size = state.tool === 'road' ? state.roadWidth : state.brushSize;
+  const stamp = getStamp(size, state.brushShape, erase ? [0, 0, 0] : state.color);
+  if (erase) ctx.globalCompositeOperation = 'destination-out';
+  if (from) stampLine(ctx, stamp, from[0], from[1], x, y, true);
+  else stampAt(ctx, stamp, x, y, true);
+  if (erase) ctx.globalCompositeOperation = 'source-over';
+}
+
+function pickColorAt(x, y) {
+  if (!inMap(x, y)) return;
+  const L = activeLayer();
+  if (!L) return;
+  const d = L.ctx.getImageData(x, y, 1, 1).data;
+  if (d[3] < 255) { setMsg('That spot is empty on the active layer, so there is no color to pick.'); return; }
+  setColor([d[0], d[1], d[2]]);
+}
+
+function commitRoad() {
+  if (roadPoints.length < 1 || paintBlocked() || !activeLayer()) return;
+  beginStroke(state.activeLayerId);
+  const ctx = activeLayer().ctx;
+  const stamp = getStamp(state.roadWidth, state.brushShape, state.color);
+  if (roadPoints.length === 1) {
+    stampAt(ctx, stamp, roadPoints[0][0], roadPoints[0][1], true);
+  } else {
+    for (let i = 0; i < roadPoints.length - 1; i++) {
+      stampLine(ctx, stamp, roadPoints[i][0], roadPoints[i][1], roadPoints[i + 1][0], roadPoints[i + 1][1], true);
+    }
+  }
+  endStroke();
+  roadPoints = [];
+  requestRender();
+}
+function cancelRoad() { roadPoints = []; requestRender(); }
+
+view.addEventListener('contextmenu', e => e.preventDefault());
+view.addEventListener('dblclick', e => {
+  if (state.tool === 'road') { e.preventDefault(); commitRoad(); }
+});
+
+view.addEventListener('pointerdown', e => {
+  if (dragOp) return; // one drag at a time, so a second pointer cannot clobber stroke state
+  try { view.setPointerCapture(e.pointerId); } catch (err) {}
+  const r = view.getBoundingClientRect();
+  const mx = e.clientX - r.left, my = e.clientY - r.top;
+  const [x, y] = screenToMap(mx, my);
+  const pid = e.pointerId;
+
+  // pan: middle button, space, or pan tool
+  if (e.button === 1 || state.spaceDown || state.tool === 'pan') {
+    dragOp = { kind: 'pan', pointerId: pid, btnBit: e.button === 1 ? 4 : 1, sx: mx, sy: my, panX: state.panX, panY: state.panY };
+    view.style.cursor = 'grabbing';
+    return;
+  }
+  if (e.button === 2) {
+    if (state.tool === 'road') { roadPoints.pop(); requestRender(); }
+    return;
+  }
+  if (e.button !== 0) return;
+
+  if (e.altKey) { pickColorAt(x, y); return; }
+
+  const t = state.tool;
+  if (t === 'picker') { pickColorAt(x, y); return; }
+
+  if (t === 'brush' || t === 'eraser') {
+    if (!activeLayer()) { setMsg('No active layer. Add or select one first.'); return; }
+    if (t === 'brush' && paintBlocked()) return;
+    const erase = t === 'eraser';
+    beginStroke(state.activeLayerId);
+    const ctx = activeLayer().ctx;
+    brushStroke(ctx, (e.shiftKey && lastStamp) ? lastStamp : null, x, y, erase);
+    lastStamp = [x, y];
+    dragOp = { kind: 'paint', pointerId: pid, btnBit: 1, last: [x, y], erase };
+    requestRender();
+    return;
+  }
+  if (t === 'spray') {
+    if (!activeLayer()) { setMsg('No active layer. Add or select one first.'); return; }
+    if (paintBlocked()) return;
+    beginStroke(state.activeLayerId);
+    stopSpray();
+    dragOp = { kind: 'spray', pointerId: pid, btnBit: 1, pos: [x, y] };
+    const tick = () => {
+      if (!dragOp || dragOp.kind !== 'spray') return;
+      const L = activeLayer(); if (!L) return;
+      sprayAt(L.ctx, dragOp.pos[0], dragOp.pos[1], state.brushSize, state.brushShape, state.density, state.color);
+      requestRender();
+    };
+    tick();
+    sprayTimer = setInterval(tick, 45);
+    return;
+  }
+  if (t === 'line' || t === 'rect' || t === 'ellipse') {
+    if (paintBlocked()) return;
+    dragOp = { kind: 'shape', pointerId: pid, btnBit: 1, tool: t, start: [x, y], cur: [x, y] };
+    requestRender();
+    return;
+  }
+  if (t === 'road') {
+    if (paintBlocked()) return;
+    let px = x, py = y;
+    if (e.shiftKey && roadPoints.length) {
+      const last = roadPoints[roadPoints.length - 1];
+      [px, py] = snap45(last[0], last[1], x, y);
+    }
+    const last = roadPoints[roadPoints.length - 1];
+    if (!last || last[0] !== px || last[1] !== py) roadPoints.push([px, py]);
+    requestRender();
+    return;
+  }
+  if (t === 'fill') {
+    if (!inMap(x, y) || paintBlocked() || !activeLayer()) return;
+    beginStroke(state.activeLayerId);
+    const changed = floodFill(activeLayer().ctx, x, y, state.color);
+    if (changed) endStroke(); else { strokeLayer = null; dirty = null; }
+    requestRender();
+    return;
+  }
+  if (t === 'cell') {
+    if (!inMap(x, y)) { cellSel = null; updateCellInfo(); requestRender(); return; }
+    const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+    dragOp = { kind: 'cellsel', pointerId: pid, btnBit: 1, start: [cx, cy] };
+    cellSel = { x0: cx, y0: cy, x1: cx, y1: cy };
+    updateCellInfo(); requestRender();
+    return;
+  }
+});
+
+view.addEventListener('pointermove', e => {
+  if (dragOp && e.pointerId !== dragOp.pointerId) return;
+  const r = view.getBoundingClientRect();
+  const mx = e.clientX - r.left, my = e.clientY - r.top;
+  const [x, y] = screenToMap(mx, my);
+  hover = [x, y];
+  shiftHeld = e.shiftKey;
+  updateStatus(x, y);
+
+  if (!dragOp) { requestRender(); return; }
+  // chorded-button case: the initiating button was released while another is held
+  if (!(e.buttons & dragOp.btnBit)) {
+    const op = dragOp; dragOp = null;
+    finishOp(op, x, y);
+    requestRender();
+    return;
+  }
+  if (dragOp.kind === 'pan') {
+    state.panX = dragOp.panX + (mx - dragOp.sx);
+    state.panY = dragOp.panY + (my - dragOp.sy);
+    requestRender();
+    return;
+  }
+  if (dragOp.kind === 'paint') {
+    const L = activeLayer();
+    if (L) brushStroke(L.ctx, dragOp.last, x, y, dragOp.erase);
+    dragOp.last = [x, y];
+    lastStamp = [x, y];
+    requestRender();
+    return;
+  }
+  if (dragOp.kind === 'spray') { dragOp.pos = [x, y]; return; }
+  if (dragOp.kind === 'shape') { dragOp.cur = [x, y]; requestRender(); return; }
+  if (dragOp.kind === 'cellsel') {
+    const cx = Math.max(0, Math.min(state.cellsX - 1, Math.floor(x / CELL)));
+    const cy = Math.max(0, Math.min(state.cellsY - 1, Math.floor(y / CELL)));
+    cellSel = {
+      x0: Math.min(dragOp.start[0], cx), y0: Math.min(dragOp.start[1], cy),
+      x1: Math.max(dragOp.start[0], cx), y1: Math.max(dragOp.start[1], cy),
+    };
+    updateCellInfo(); requestRender();
+    return;
+  }
+});
+
+function stopSpray() { if (sprayTimer) { clearInterval(sprayTimer); sprayTimer = null; } }
+function idleCursor() { return (state.tool === 'pan' || state.spaceDown) ? 'grab' : 'crosshair'; }
+/* Normal completion of a drag (pointerup, or the initiating button released). */
+function finishOp(op, x, y) {
+  if (op.kind === 'pan') { view.style.cursor = idleCursor(); return; }
+  if (op.kind === 'paint') { endStroke(); return; }
+  if (op.kind === 'spray') { stopSpray(); endStroke(); return; }
+  if (op.kind === 'shape') {
+    if (!activeLayer()) return;
+    const [sx, sy] = op.start;
+    let ex = x, ey = y;
+    if (shiftHeld && op.tool === 'line') [ex, ey] = snap45(sx, sy, ex, ey);
+    beginStroke(state.activeLayerId);
+    const ctx = activeLayer().ctx;
+    if (op.tool === 'line') {
+      stampLine(ctx, getStamp(state.brushSize, state.brushShape, state.color), sx, sy, ex, ey, true);
+    } else if (op.tool === 'rect') {
+      drawRectShape(ctx, sx, sy, ex, ey, state.rectMode, state.brushSize, state.color, true);
+    } else if (op.tool === 'ellipse') {
+      drawEllipseShape(ctx, sx, sy, ex, ey, state.rectMode, state.brushSize, state.color, true);
+    }
+    endStroke();
+  }
+}
+/* Abnormal termination (pointercancel, lost capture, window blur):
+   keep what was already painted, never commit pending shapes. */
+function abortOp(op) {
+  if (op.kind === 'spray') stopSpray();
+  if (op.kind === 'paint' || op.kind === 'spray') endStroke();
+  view.style.cursor = idleCursor();
+}
+function cancelDrag(e) {
+  if (!dragOp || (e && e.pointerId !== undefined && e.pointerId !== dragOp.pointerId)) return;
+  const op = dragOp; dragOp = null;
+  abortOp(op);
+  requestRender();
+}
+view.addEventListener('pointerup', e => {
+  if (!dragOp || e.pointerId !== dragOp.pointerId) return;
+  const r = view.getBoundingClientRect();
+  const [x, y] = screenToMap(e.clientX - r.left, e.clientY - r.top);
+  const op = dragOp; dragOp = null;
+  finishOp(op, x, y);
+  requestRender();
+});
+view.addEventListener('pointercancel', cancelDrag);
+view.addEventListener('lostpointercapture', cancelDrag);
+view.addEventListener('pointerleave', () => { hover = null; requestRender(); });
+
+view.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = view.getBoundingClientRect();
+  zoomStep(e.deltaY < 0 ? 1 : -1, e.clientX - r.left, e.clientY - r.top);
+}, { passive: false });
+
+/* ---------- Cell ops ---------- */
+function updateCellInfo() {
+  const el = document.getElementById('cellInfo');
+  if (!cellSel) { el.textContent = 'No cell selected. Click a cell (drag for a range).'; return; }
+  const n = (cellSel.x1 - cellSel.x0 + 1) * (cellSel.y1 - cellSel.y0 + 1);
+  el.textContent = n === 1
+    ? `Cell (${cellSel.x0}, ${cellSel.y0}) selected.`
+    : `Cells (${cellSel.x0},${cellSel.y0}) to (${cellSel.x1},${cellSel.y1}), ${n} cells.`;
+}
+function cellRegion() {
+  const x = cellSel.x0 * CELL, y = cellSel.y0 * CELL;
+  const w = (cellSel.x1 - cellSel.x0 + 1) * CELL, h = (cellSel.y1 - cellSel.y0 + 1) * CELL;
+  return [x, y, w, h];
+}
+function cellFill() {
+  if (!cellSel || !activeLayer()) return;
+  beginStroke(state.activeLayerId);
+  const ctx = activeLayer().ctx;
+  ctx.fillStyle = cssRGB(state.color);
+  const [x, y, w, h] = cellRegion();
+  ctx.fillRect(x, y, w, h);
+  markDirty(x, y, w, h);
+  endStroke();
+}
+function cellClear() {
+  if (!cellSel || !activeLayer()) return;
+  beginStroke(state.activeLayerId);
+  const [x, y, w, h] = cellRegion();
+  activeLayer().ctx.clearRect(x, y, w, h);
+  markDirty(x, y, w, h);
+  endStroke();
+}
+document.getElementById('btnCellFill').addEventListener('click', () => { if (!paintBlocked()) cellFill(); });
+document.getElementById('btnCellClear').addEventListener('click', cellClear);
+
+/* ---------- Status bar ---------- */
+function updateStatus(x, y) {
+  document.getElementById('stCoords').textContent = inMap(x, y) ? `x: ${x}, y: ${y}` : 'x: -, y: -';
+  document.getElementById('stCell').textContent = inMap(x, y) ? `cell: ${Math.floor(x / CELL)}, ${Math.floor(y / CELL)}` : 'cell: -';
+  const stc = document.getElementById('stColor');
+  const L = activeLayer();
+  if (inMap(x, y) && L) {
+    const d = L.ctx.getImageData(x, y, 1, 1).data;
+    if (d[3] < 255) {
+      document.getElementById('stColorChip').style.background = 'transparent';
+      stc.childNodes[1].textContent = 'empty';
+    } else {
+      const key = `${d[0]},${d[1]},${d[2]}`;
+      const name = COLOR_NAMES.get(key);
+      document.getElementById('stColorChip').style.background = `rgb(${key})`;
+      stc.childNodes[1].textContent = `rgb(${key})${name ? ', ' + name : ''}`;
+    }
+  } else {
+    stc.childNodes[1].textContent = '-';
+  }
+}
+function updateSizeInfo() {
+  document.getElementById('stSize').textContent = `${state.cellsX}×${state.cellsY} cells, ${state.W}×${state.H} px`;
+  document.getElementById('sizeInfo').textContent = `= ${state.cellsX * CELL} × ${state.cellsY * CELL} px (1 px = 1 tile)`;
+  const L = activeLayer();
+  document.getElementById('stLayer').textContent = 'layer: ' + (L ? `${L.name} (${GROUP_LABEL[L.group]})` : 'none');
+}
+
+/* ---------- New / resize / import ---------- */
+function readSizeInputs() {
+  let cx = parseInt(document.getElementById('inpCellsX').value, 10);
+  let cy = parseInt(document.getElementById('inpCellsY').value, 10);
+  if (!Number.isFinite(cx) || cx < 1) cx = 1;
+  if (!Number.isFinite(cy) || cy < 1) cy = 1;
+  cx = Math.min(MAX_CELLS, cx); cy = Math.min(MAX_CELLS, cy);
+  document.getElementById('inpCellsX').value = cx;
+  document.getElementById('inpCellsY').value = cy;
+  return [cx, cy];
+}
+function newMap(cx, cy) {
+  state.cellsX = cx; state.cellsY = cy;
+  state.W = cx * CELL; state.H = cy * CELL;
+  initLayers(state.W, state.H);
+  clearHistory();
+  docDirty = false;
+  cellSel = null; roadPoints = []; lastStamp = null;
+  renderLayerPanel();
+  updateCellInfo(); updateSizeInfo();
+  zoomFit();
+  if ((cx * CELL) * (cy * CELL) > 9000000) setMsg('Large map: flood fill and undo may be slower.');
+}
+function resizeMap(cx, cy) {
+  const olds = groupLayers.map(L => L.canvas);
+  state.cellsX = cx; state.cellsY = cy;
+  state.W = cx * CELL; state.H = cy * CELL;
+  groupLayers.forEach((L, i) => {
+    const c = makeCanvas(state.W, state.H);
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(olds[i], 0, 0); // anchored top-left, exact
+    L.canvas = c; L.ctx = ctx;
+  });
+  remakeScratch(state.W, state.H);
+  clearHistory();
+  cellSel = null; roadPoints = []; lastStamp = null;
+  renderLayerPanel();
+  updateCellInfo(); updateSizeInfo();
+  zoomFit();
+  setMsg('Canvas resized (content kept, anchored top-left). Undo history cleared.');
+}
+let newMapArmed = null;
+document.getElementById('btnNew').addEventListener('click', () => {
+  const [cx, cy] = readSizeInputs();
+  const btn = document.getElementById('btnNew');
+  if (!docDirty || newMapArmed) {
+    clearTimeout(newMapArmed); newMapArmed = null;
+    btn.textContent = 'New map';
+    newMap(cx, cy);
+    return;
+  }
+  btn.textContent = 'Wipe map? Click again';
+  newMapArmed = setTimeout(() => { newMapArmed = null; btn.textContent = 'New map'; }, 3000);
+});
+document.getElementById('btnResize').addEventListener('click', () => { const [cx, cy] = readSizeInputs(); resizeMap(cx, cy); });
+
+/* Modal cell-grid picker: choose the top-left cell where an icx×icy-cell
+   import lands on a ccx×ccy-cell canvas. Resolves {cx, cy} or null. */
+function choosePlacement(icx, icy, ccx, ccy, layerName) {
+  return new Promise(resolve => {
+    const ov = document.getElementById('placeOverlay');
+    const grid = document.getElementById('placeGrid');
+    const info = document.getElementById('placeInfo');
+    grid.innerHTML = '';
+    const cellPx = Math.max(20, Math.min(44, Math.floor(440 / Math.max(ccx, ccy))));
+    grid.style.gridTemplateColumns = `repeat(${ccx}, ${cellPx}px)`;
+    const cells = [];
+    let done = false;
+    const finish = v => { if (done) return; done = true; ov.style.display = 'none'; resolve(v); };
+    const clampOff = (hx, hy) => [Math.max(0, Math.min(hx, ccx - icx)), Math.max(0, Math.min(hy, ccy - icy))];
+    const highlight = (ox, oy) => {
+      cells.forEach((el, i) => {
+        const x = i % ccx, y = (i / ccx) | 0;
+        el.classList.toggle('hit', x >= ox && x < ox + icx && y >= oy && y < oy + icy);
+      });
+      info.textContent = `The image covers ${icx}×${icy} cell(s) of the ${ccx}×${ccy} ${layerName} layer. Click to place it with its top-left at cell (${ox}, ${oy}).`;
+    };
+    for (let y = 0; y < ccy; y++) for (let x = 0; x < ccx; x++) {
+      const el = document.createElement('div');
+      el.className = 'placecell';
+      el.addEventListener('mouseenter', () => highlight(...clampOff(x, y)));
+      el.addEventListener('click', () => { const [ox, oy] = clampOff(x, y); finish({ cx: ox, cy: oy }); });
+      grid.appendChild(el); cells.push(el);
+    }
+    highlight(0, 0);
+    document.getElementById('placeCancel').onclick = () => finish(null);
+    ov.style.display = 'flex';
+  });
+}
+async function importToGroup(file, group) {
+  try {
+    if (!checkRaster(file)) return;
+    // import lands on the active layer; make sure it belongs to the chosen group
+    let L = activeLayer();
+    if (!L || L.group !== group) {
+      const top = groupOf(group).slice(-1)[0] || addLayer(group);
+      setActiveLayerId(top.id);
+      L = top;
+    }
+    const { bmp, exact } = await decodeExact(file);
+    const icx = Math.max(1, Math.ceil(bmp.width / CELL));
+    const icy = Math.max(1, Math.ceil(bmp.height / CELL));
+    if (icx > MAX_CELLS || icy > MAX_CELLS) { setMsg(`Image too large (max ${MAX_CELLS}×${MAX_CELLS} cells = ${MAX_CELLS * CELL}px).`); return; }
+    const notes = [];
+    if (!exact) notes.push(INEXACT_WARN);
+    if (bmp.width % CELL || bmp.height % CELL) notes.push(`Note: ${bmp.width}×${bmp.height} is not a multiple of ${CELL}, so it is padded with transparency`);
+    // grow to fit the import, never shrink (that would crop other layers)
+    const tcx = Math.max(icx, state.cellsX), tcy = Math.max(icy, state.cellsY);
+    const needPlace = icx !== tcx || icy !== tcy;
+    let off = { cx: 0, cy: 0 };
+    if (needPlace) {
+      off = await choosePlacement(icx, icy, tcx, tcy, GROUP_LABEL[group]);
+      if (!off) { setMsg('Import cancelled.'); return; }
+    }
+    if (tcx !== state.cellsX || tcy !== state.cellsY) {
+      resizeMap(tcx, tcy);
+      document.getElementById('inpCellsX').value = tcx;
+      document.getElementById('inpCellsY').value = tcy;
+      L = activeLayer(); // resizeMap rebuilt the canvases
+      notes.push(`canvas grown to ${tcx}×${tcy} cells`);
+    }
+    // Rasterize via ImageData: exact source RGB at alpha 255, everything
+    // non-opaque forced to fully transparent so nothing blends.
+    const sc = makeCanvas(bmp.width, bmp.height);
+    const sctx = sc.getContext('2d', { willReadFrequently: true });
+    sctx.imageSmoothingEnabled = false;
+    sctx.drawImage(bmp, 0, 0);
+    const id = sctx.getImageData(0, 0, bmp.width, bmp.height);
+    const d = id.data;
+    let nonOpaque = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] !== 255) { nonOpaque++; d[i] = 0; d[i + 1] = 0; d[i + 2] = 0; d[i + 3] = 0; }
+    }
+    if (nonOpaque) notes.push(`Note: ${nonOpaque} non-opaque pixels were made transparent, since partial transparency would blend colors`);
+    const ctx = L.ctx;
+    const px = off.cx * CELL, py = off.cy * CELL;
+    if (id.width * id.height <= 4000000) {
+      beginStroke(L.id);
+      if (!needPlace) ctx.clearRect(0, 0, state.W, state.H); // full-fit replaces the layer
+      ctx.putImageData(id, px, py);
+      markDirty(needPlace ? px : 0, needPlace ? py : 0, needPlace ? id.width : state.W, needPlace ? id.height : state.H);
+      endStroke();
+    } else {
+      if (!needPlace) ctx.clearRect(0, 0, state.W, state.H);
+      ctx.putImageData(id, px, py);
+      clearHistory();
+      notes.push('too large for undo, so history was cleared');
+    }
+    if (needPlace) notes.push(`placed at cell (${off.cx}, ${off.cy})`);
+    lastStamp = null; roadPoints = [];
+    docDirty = true;
+    renderLayerPanel();
+    requestRender();
+    setMsg(`Imported ${file.name} to "${L.name}" (${bmp.width}×${bmp.height}).` + (notes.length ? ' ' + notes.join('. ') + '.' : ''));
+  } catch (err) {
+    setMsg('Import failed: ' + err.message);
+  }
+}
+document.getElementById('inpImportBase').addEventListener('change', e => { if (e.target.files[0]) importToGroup(e.target.files[0], 'base'); e.target.value = ''; });
+document.getElementById('inpImportVeg').addEventListener('change', e => { if (e.target.files[0]) importToGroup(e.target.files[0], 'veg'); e.target.value = ''; });
+
+/* ---------- Export ---------- */
+function sanitizeName() {
+  let n = document.getElementById('inpName').value.trim().replace(/[^\w\-. ]+/g, '_');
+  if (!n) n = 'mymap';
+  return n;
+}
+function downloadBlob(blob, filename) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+/* Flatten a group's visible layers over its background into one opaque canvas.
+   Compositing is source-over at full opacity, and every layer pixel is alpha
+   0 or 255, so the top opaque pixel wins with no blending (exact colors). */
+function flattenGroup(group) {
+  const c = makeCanvas(state.W, state.H);
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = cssRGB(GROUP_BG[group]);
+  ctx.fillRect(0, 0, state.W, state.H);
+  for (const L of groupOf(group)) if (L.visible) ctx.drawImage(L.canvas, 0, 0);
+  return c;
+}
+function exportPNG(group, filename) {
+  flattenGroup(group).toBlob(b => {
+    if (b) { downloadBlob(b, filename); setMsg(`Exported ${filename} (${state.W}×${state.H}).`); }
+    else setMsg('PNG export failed. Try a smaller map or the BMP export.');
+  }, 'image/png');
+}
+function encodeBMP24(canvas) {
+  const w = canvas.width, h = canvas.height;
+  const img = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+  const rowSize = ((24 * w + 31) >> 5) << 2;
+  const dataSize = rowSize * h;
+  const size = 54 + dataSize;
+  const buf = new ArrayBuffer(size);
+  const dv = new DataView(buf);
+  dv.setUint8(0, 0x42); dv.setUint8(1, 0x4D);   // 'BM'
+  dv.setUint32(2, size, true);
+  dv.setUint32(10, 54, true);                    // pixel data offset
+  dv.setUint32(14, 40, true);                    // BITMAPINFOHEADER
+  dv.setInt32(18, w, true);
+  dv.setInt32(22, h, true);                      // bottom-up
+  dv.setUint16(26, 1, true);
+  dv.setUint16(28, 24, true);                    // 24 bpp
+  dv.setUint32(30, 0, true);                     // BI_RGB
+  dv.setUint32(34, dataSize, true);
+  dv.setInt32(38, 2835, true); dv.setInt32(42, 2835, true); // 72 dpi
+  const bytes = new Uint8Array(buf);
+  for (let y = 0; y < h; y++) {
+    const src = (h - 1 - y) * w * 4;
+    let off = 54 + y * rowSize;
+    for (let x = 0; x < w; x++) {
+      const s = src + x * 4;
+      bytes[off++] = img[s + 2];  // B
+      bytes[off++] = img[s + 1];  // G
+      bytes[off++] = img[s];      // R
+    }
+  }
+  return new Blob([buf], { type: 'image/bmp' });
+}
+function exportBMP(group, filename) {
+  downloadBlob(encodeBMP24(flattenGroup(group)), filename);
+  setMsg(`Exported ${filename} (${state.W}×${state.H}, 24-bit BMP).`);
+}
+document.getElementById('expBasePng').addEventListener('click', () => exportPNG('base', sanitizeName() + '.png'));
+document.getElementById('expVegPng').addEventListener('click', () => exportPNG('veg', sanitizeName() + '_veg.png'));
+document.getElementById('expBaseBmp').addEventListener('click', () => exportBMP('base', sanitizeName() + '.bmp'));
+document.getElementById('expVegBmp').addEventListener('click', () => exportBMP('veg', sanitizeName() + '_veg.bmp'));
+document.getElementById('expBothBmp').addEventListener('click', () => {
+  exportBMP('base', sanitizeName() + '.bmp');
+  setTimeout(() => exportBMP('veg', sanitizeName() + '_veg.bmp'), 350);
+});
+document.getElementById('expBothPng').addEventListener('click', () => {
+  exportPNG('base', sanitizeName() + '.png');
+  setTimeout(() => exportPNG('veg', sanitizeName() + '_veg.png'), 350);
+});
+document.getElementById('inpName').addEventListener('input', () => {
+  document.getElementById('vegNamePreview').textContent = sanitizeName() + '_veg';
+});
+// live px preview while typing cell counts (before New/Resize is clicked)
+for (const id of ['inpCellsX', 'inpCellsY']) {
+  document.getElementById(id).addEventListener('input', () => {
+    const cx = Math.min(MAX_CELLS, Math.max(1, parseInt(document.getElementById('inpCellsX').value, 10) || 1));
+    const cy = Math.min(MAX_CELLS, Math.max(1, parseInt(document.getElementById('inpCellsY').value, 10) || 1));
+    document.getElementById('sizeInfo').textContent = `= ${cx * CELL} × ${cy * CELL} px (1 px = 1 tile)`;
+  });
+}
+
+/* ---------- Project save/load ---------- */
+document.getElementById('btnSaveProj').addEventListener('click', () => {
+  const proj = {
+    app: 'pz-map-studio', version: 2,
+    cellsX: state.cellsX, cellsY: state.cellsY,
+    name: sanitizeName(),
+    layers: groupLayers.map(L => ({
+      name: L.name, group: L.group, visible: L.visible, opacity: L.opacity,
+      data: L.canvas.toDataURL('image/png'),
+    })),
+    activeIndex: groupLayers.findIndex(L => L.id === state.activeLayerId),
+    custom: customColors.map(c => c.color),
+    extracted: extractedColors.map(c => c.color),
+    paletteLock: state.paletteLock,
+  };
+  downloadBlob(new Blob([JSON.stringify(proj)], { type: 'application/json' }), sanitizeName() + '.pzmap');
+  setMsg('Project saved.');
+});
+async function dataURLToBitmap(url) {
+  const blob = await (await fetch(url)).blob();
+  return decodeExact(blob);
+}
+function saneColor(a) {
+  return (Array.isArray(a) && a.length === 3 && a.every(v => Number.isFinite(v)))
+    ? a.map(v => Math.min(255, Math.max(0, Math.round(v)))) : null;
+}
+document.getElementById('inpLoadProj').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const proj = JSON.parse(await f.text());
+    if (proj.app !== 'pz-map-studio') throw new Error('Not a PZ Map Studio project file.');
+    const cx = proj.cellsX, cy = proj.cellsY;
+    if (!Number.isInteger(cx) || !Number.isInteger(cy) || cx < 1 || cy < 1 || cx > MAX_CELLS || cy > MAX_CELLS)
+      throw new Error('Invalid map size in project file.');
+    // normalize v1 (base/veg strings) and v2 (layers array) into one shape
+    let specs;
+    if (Array.isArray(proj.layers)) {
+      specs = proj.layers.filter(l => l && typeof l.data === 'string').map(l => ({
+        name: String(l.name || 'Layer'),
+        group: l.group === 'veg' ? 'veg' : 'base',
+        visible: l.visible !== false,
+        opacity: (typeof l.opacity === 'number' && l.opacity >= 0 && l.opacity <= 1) ? l.opacity : 1,
+        data: l.data,
+      }));
+    } else if (typeof proj.base === 'string' && typeof proj.veg === 'string') {
+      specs = [
+        { name: 'Base', group: 'base', visible: true, opacity: 1, data: proj.base },
+        { name: 'Vegetation', group: 'veg', visible: true, opacity: 1, data: proj.veg },
+      ];
+    } else throw new Error('Project file is missing layer images.');
+    if (!specs.length) throw new Error('Project file has no layers.');
+    // decode everything BEFORE touching the current map
+    let anyInexact = false;
+    const decoded = [];
+    for (const s of specs) { const d = await dataURLToBitmap(s.data); if (!d.exact) anyInexact = true; decoded.push(d); }
+    newMap(cx, cy);
+    groupLayers.length = 0; layerSeq = 0;
+    specs.forEach((s, i) => {
+      const L = makeLayerObj(s.group, s.name);
+      L.visible = s.visible; L.opacity = s.opacity;
+      L.ctx.drawImage(decoded[i].bmp, 0, 0);
+      groupLayers.push(L);
+    });
+    const ai = Number.isInteger(proj.activeIndex) ? proj.activeIndex : 0;
+    state.activeLayerId = (groupLayers[ai] || groupLayers[0]).id;
+    docDirty = true;
+    if (proj.name) { document.getElementById('inpName').value = String(proj.name); document.getElementById('vegNamePreview').textContent = sanitizeName() + '_veg'; }
+    customColors.length = 0;
+    (proj.custom || []).forEach(c => { const s = saneColor(c); if (s) customColors.push({ color: s, name: '' }); });
+    extractedColors.length = 0;
+    (proj.extracted || []).forEach(c => { const s = saneColor(c); if (s) extractedColors.push({ color: s, name: '' }); });
+    document.getElementById('inpCellsX').value = state.cellsX;
+    document.getElementById('inpCellsY').value = state.cellsY;
+    state.paletteLock = proj.paletteLock !== false;
+    document.getElementById('chkPalLock').checked = state.paletteLock;
+    renderPalettes(); renderLayerPanel(); updateSizeInfo(); requestRender();
+    setMsg(`Project "${f.name}" loaded.` + (anyInexact ? ' ' + INEXACT_WARN + '.' : ''));
+  } catch (err) {
+    setMsg('Load failed: ' + err.message);
+  }
+});
+
+/* ---------- UI wiring ---------- */
+function setTool(t) {
+  if (state.tool === 'road' && t !== 'road' && roadPoints.length) commitRoad();
+  state.tool = t;
+  document.querySelectorAll('.tbtn').forEach(b => b.classList.toggle('active', b.dataset.tool === t));
+  const show = (id, on) => document.getElementById(id).style.display = on ? '' : 'none';
+  show('optSizeRow', ['brush', 'eraser', 'line', 'spray', 'rect', 'ellipse'].includes(t));
+  show('optShapeRow', ['brush', 'eraser', 'line', 'road', 'spray'].includes(t));
+  show('optRoadRow', t === 'road');
+  show('optRectRow', t === 'rect' || t === 'ellipse');
+  show('optDensityRow', t === 'spray');
+  show('optCellRow', t === 'cell');
+  const hints = {
+    brush: 'Drag to paint. Shift+click connects from the last stamp with a straight pixel line.',
+    eraser: 'Clears pixels on the active layer back to transparent. Shift+click connects from the last stamp.',
+    line: 'Drag to draw a hard-edged line. Shift snaps to 45°.',
+    rect: 'Drag a rectangle. Outline mode uses brush size as border thickness.',
+    ellipse: 'Drag an ellipse (hard pixel edges, no smoothing).',
+    fill: 'Fills the connected region of the exact clicked color.',
+    spray: 'Hold to spray single pixels of the current color. Great for forest edges on the vegetation layer.',
+    picker: 'Click to pick the exact pixel color from the active layer.',
+    cell: 'Select 300×300 cells, then Fill or Clear them.',
+    pan: 'Drag to pan. (Space or middle-drag works with any tool.)',
+    road: '',
+  };
+  document.getElementById('toolHint').textContent = hints[t] || '';
+  view.style.cursor = t === 'pan' ? 'grab' : 'crosshair';
+  requestRender();
+}
+document.querySelectorAll('.tbtn').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
+
+document.getElementById('rngSize').addEventListener('input', e => {
+  state.brushSize = +e.target.value;
+  document.getElementById('sizeVal').textContent = state.brushSize + ' px';
+  requestRender();
+});
+document.getElementById('selShape').addEventListener('change', e => { state.brushShape = e.target.value; requestRender(); });
+document.getElementById('rngRoad').addEventListener('input', e => {
+  state.roadWidth = +e.target.value;
+  document.getElementById('roadVal').textContent = state.roadWidth + ' px';
+  requestRender();
+});
+document.getElementById('selRectMode').addEventListener('change', e => { state.rectMode = e.target.value; requestRender(); });
+document.getElementById('rngDensity').addEventListener('input', e => {
+  state.density = +e.target.value;
+  document.getElementById('densVal').textContent = state.density + '%';
+});
+document.getElementById('btnRoadCommit').addEventListener('click', commitRoad);
+document.getElementById('btnRoadCancel').addEventListener('click', cancelRoad);
+
+document.getElementById('btnUndo').addEventListener('click', undo);
+document.getElementById('btnRedo').addEventListener('click', redo);
+document.getElementById('btnZoomIn').addEventListener('click', () => zoomStep(1));
+document.getElementById('btnZoomOut').addEventListener('click', () => zoomStep(-1));
+document.getElementById('btnZoomFit').addEventListener('click', zoomFit);
+document.getElementById('btnZoom1').addEventListener('click', () => setZoom(1));
+document.getElementById('chkGrid').addEventListener('change', e => { state.showGrid = e.target.checked; requestRender(); });
+document.getElementById('chkMinor').addEventListener('change', e => { state.showMinor = e.target.checked; requestRender(); });
+document.getElementById('chkPixGrid').addEventListener('change', e => { state.showPixGrid = e.target.checked; requestRender(); });
+
+/* ---------- Layer management ---------- */
+let layerNameSeq = { base: 0, veg: 0 };
+function setActiveLayerId(id) {
+  if (!layerById(id)) return;
+  state.activeLayerId = id;
+  renderLayerPanel(); updateSizeInfo(); requestRender();
+}
+function activateGroupTop(group) {
+  const g = groupOf(group);
+  const top = g.filter(L => L.visible).slice(-1)[0] || g.slice(-1)[0];
+  if (top) setActiveLayerId(top.id);
+}
+function addLayer(group, name) {
+  const L = makeLayerObj(group, name || `${group === 'veg' ? 'Vegetation' : 'Base'} ${++layerNameSeq[group]}`);
+  // insert at the top of its group's stack (after the last same-group layer)
+  let idx = -1;
+  for (let i = 0; i < groupLayers.length; i++) if (groupLayers[i].group === group) idx = i;
+  groupLayers.splice(idx + 1, 0, L);
+  state.activeLayerId = L.id;
+  docDirty = true;
+  renderLayerPanel(); updateSizeInfo(); requestRender();
+  return L;
+}
+function deleteLayer(id) {
+  if (groupLayers.length <= 1) { setMsg('You need at least one layer.'); return; }
+  const idx = groupLayers.findIndex(L => L.id === id);
+  if (idx < 0) return;
+  const wasActive = state.activeLayerId === id;
+  groupLayers.splice(idx, 1);
+  clearHistory(); // undo patches for the removed layer can no longer apply
+  if (wasActive) state.activeLayerId = (groupLayers[Math.min(idx, groupLayers.length - 1)]).id;
+  docDirty = true;
+  renderLayerPanel(); updateSizeInfo(); requestRender();
+}
+/* Move a layer up/down within its own group (dir -1 = down, +1 = up-stack). */
+function moveLayer(id, dir) {
+  const idx = groupLayers.findIndex(L => L.id === id);
+  if (idx < 0) return;
+  const group = groupLayers[idx].group;
+  let swap = -1;
+  if (dir > 0) { for (let i = idx + 1; i < groupLayers.length; i++) if (groupLayers[i].group === group) { swap = i; break; } }
+  else { for (let i = idx - 1; i >= 0; i--) if (groupLayers[i].group === group) { swap = i; break; } }
+  if (swap < 0) return;
+  [groupLayers[idx], groupLayers[swap]] = [groupLayers[swap], groupLayers[idx]];
+  docDirty = true;
+  renderLayerPanel(); requestRender();
+}
+function renameLayer(id, name) {
+  const L = layerById(id);
+  if (!L) return;
+  L.name = (name || '').trim() || L.name;
+  docDirty = true;
+  renderLayerPanel(); updateSizeInfo();
+}
+function setLayerVisible(id, vis) {
+  const L = layerById(id);
+  if (!L) return;
+  L.visible = vis;
+  renderLayerPanel(); requestRender();
+}
+function setLayerOpacity(id, op) {
+  const L = layerById(id);
+  if (!L) return;
+  L.opacity = Math.max(0, Math.min(1, op));
+  requestRender();
+}
+
+function renderLayerPanel() {
+  const host = document.getElementById('layerList');
+  if (!host) return;
+  host.innerHTML = '';
+  for (const group of ['veg', 'base']) {
+    const gl = groupOf(group);
+    const sec = document.createElement('div');
+    sec.className = 'lgroup';
+    const head = document.createElement('div');
+    head.className = 'lgroup-head';
+    head.innerHTML = `<span>${group === 'veg' ? 'Vegetation map' : 'Base map'}</span>`;
+    const addBtn = document.createElement('button');
+    addBtn.className = 'ladd';
+    addBtn.textContent = '+ Layer';
+    addBtn.title = `Add a ${GROUP_LABEL[group]} layer`;
+    addBtn.addEventListener('click', () => addLayer(group));
+    head.appendChild(addBtn);
+    sec.appendChild(head);
+    // show top of stack first
+    for (let i = gl.length - 1; i >= 0; i--) sec.appendChild(makeLayerRow(gl[i], i, gl.length));
+    host.appendChild(sec);
+  }
+  // active-layer opacity control
+  const L = activeLayer();
+  const opWrap = document.getElementById('layerOpacityRow');
+  if (L) {
+    opWrap.style.display = '';
+    document.getElementById('rngLayerOpacity').value = Math.round(L.opacity * 100);
+    document.getElementById('layerOpacityVal').textContent = Math.round(L.opacity * 100) + '%';
+  } else {
+    opWrap.style.display = 'none';
+  }
+}
+function makeLayerRow(L, indexInGroup, groupCount) {
+  const row = document.createElement('div');
+  row.className = 'layerrow' + (L.id === state.activeLayerId ? ' active' : '');
+  // visibility
+  const vis = document.createElement('input');
+  vis.type = 'checkbox';
+  vis.checked = L.visible;
+  vis.title = 'Show or hide this layer';
+  vis.addEventListener('change', () => setLayerVisible(L.id, vis.checked));
+  row.appendChild(vis);
+  // name (click to activate, double-click to rename)
+  const nm = document.createElement('span');
+  nm.className = 'lname';
+  nm.textContent = L.name;
+  nm.title = 'Click to select, double-click to rename';
+  nm.addEventListener('click', () => setActiveLayerId(L.id));
+  nm.addEventListener('dblclick', () => startRename(L, nm));
+  row.appendChild(nm);
+  // move up / down within the group
+  const up = document.createElement('button');
+  up.className = 'liconbtn'; up.textContent = '▲'; up.title = 'Move up';
+  up.disabled = indexInGroup === groupCount - 1;
+  up.addEventListener('click', e => { e.stopPropagation(); moveLayer(L.id, 1); });
+  row.appendChild(up);
+  const dn = document.createElement('button');
+  dn.className = 'liconbtn'; dn.textContent = '▼'; dn.title = 'Move down';
+  dn.disabled = indexInGroup === 0;
+  dn.addEventListener('click', e => { e.stopPropagation(); moveLayer(L.id, -1); });
+  row.appendChild(dn);
+  // delete
+  const del = document.createElement('button');
+  del.className = 'liconbtn ldel'; del.textContent = '🗑'; del.title = 'Delete this layer';
+  del.disabled = groupLayers.length <= 1;
+  del.addEventListener('click', e => { e.stopPropagation(); deleteLayer(L.id); });
+  row.appendChild(del);
+  return row;
+}
+function startRename(L, nmEl) {
+  const inp = document.createElement('input');
+  inp.type = 'text'; inp.value = L.name; inp.className = 'lrename';
+  nmEl.replaceWith(inp);
+  inp.focus(); inp.select();
+  const commit = () => { renameLayer(L.id, inp.value); };
+  inp.addEventListener('blur', commit);
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
+    else if (e.key === 'Escape') { e.preventDefault(); inp.value = L.name; inp.blur(); }
+    e.stopPropagation();
+  });
+}
+document.getElementById('rngLayerOpacity').addEventListener('input', e => {
+  const L = activeLayer(); if (!L) return;
+  setLayerOpacity(L.id, +e.target.value / 100);
+  document.getElementById('layerOpacityVal').textContent = e.target.value + '%';
+});
+document.getElementById('btnAddBaseLayer').addEventListener('click', () => addLayer('base'));
+document.getElementById('btnAddVegLayer').addEventListener('click', () => addLayer('veg'));
+
+document.getElementById('inpHex').addEventListener('change', e => {
+  const c = parseHex(e.target.value);
+  if (c) setColor(c);
+});
+document.getElementById('btnAddCustom').addEventListener('click', () => {
+  const c = parseHex(document.getElementById('inpHex').value);
+  if (c) { addCustom(c); setColor(c); }
+});
+document.getElementById('chkPalLock').addEventListener('change', e => {
+  state.paletteLock = e.target.checked;
+  lsSet('pzms.palLock', e.target.checked ? '1' : '0');
+});
+document.getElementById('inpPalImg').addEventListener('change', e => {
+  if (e.target.files[0]) loadPaletteImage(e.target.files[0]);
+  e.target.value = '';
+});
+const palPickCv = document.getElementById('palPickCanvas');
+palPickCv.addEventListener('mousemove', e => palPickAt(e, false));
+palPickCv.addEventListener('click', e => palPickAt(e, true));
+
+/* ---------- Theme, mode, welcome ---------- */
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+const THEMES = ['dark', 'light', 'midnight', 'forest'];
+function applyTheme(name) {
+  if (!THEMES.includes(name)) name = 'dark';
+  document.documentElement.dataset.theme = name;
+  document.getElementById('selTheme').value = name;
+  const cs = getComputedStyle(document.documentElement);
+  themeCanvasBg = cs.getPropertyValue('--canvasbg').trim() || '#14161a';
+  themeCanvasFrame = cs.getPropertyValue('--canvasframe').trim() || '#3c4048';
+  themeGridMinor = cs.getPropertyValue('--gridminor').trim() || 'rgba(255,255,255,0.10)';
+  lsSet('pzms.theme', name);
+  requestRender();
+}
+const SIMPLE_HIDDEN_TOOLS = ['line', 'rect', 'ellipse', 'cell'];
+function applyMode(m) {
+  m = m === 'advanced' ? 'advanced' : 'simple';
+  document.body.dataset.mode = m;
+  document.getElementById('modeSimple').classList.toggle('active', m === 'simple');
+  document.getElementById('modeAdvanced').classList.toggle('active', m === 'advanced');
+  document.getElementById('selMode').value = m;
+  if (m === 'simple' && SIMPLE_HIDDEN_TOOLS.includes(state.tool)) setTool('brush');
+  lsSet('pzms.mode', m);
+  requestRender();
+}
+function isSimpleMode() { return document.body.dataset.mode !== 'advanced'; }
+document.getElementById('selTheme').addEventListener('change', e => applyTheme(e.target.value));
+document.getElementById('selMode').addEventListener('change', e => applyMode(e.target.value));
+document.getElementById('modeSimple').addEventListener('click', () => applyMode('simple'));
+document.getElementById('modeAdvanced').addEventListener('click', () => applyMode('advanced'));
+
+function showWelcome() {
+  document.getElementById('chkHideWelcome').checked = lsGet('pzms.hideWelcome') === '1';
+  document.getElementById('welcomeOverlay').style.display = 'flex';
+}
+function closeWelcome() {
+  document.getElementById('welcomeOverlay').style.display = 'none';
+  lsSet('pzms.hideWelcome', document.getElementById('chkHideWelcome').checked ? '1' : '0');
+}
+document.getElementById('btnWelcomeClose').addEventListener('click', closeWelcome);
+document.getElementById('btnShowWelcome').addEventListener('click', showWelcome);
+
+document.getElementById('btnHelp').addEventListener('click', () => document.getElementById('helpOverlay').style.display = 'flex');
+document.getElementById('btnHelpClose').addEventListener('click', () => document.getElementById('helpOverlay').style.display = 'none');
+document.getElementById('helpOverlay').addEventListener('click', e => { if (e.target.id === 'helpOverlay') e.currentTarget.style.display = 'none'; });
+
+let msgTimer = null;
+function setMsg(s) {
+  document.getElementById('msg').textContent = s;
+  clearTimeout(msgTimer);
+  msgTimer = setTimeout(() => { document.getElementById('msg').textContent = ''; }, 8000);
+}
+
+/* ---------- Keyboard ---------- */
+window.addEventListener('keydown', e => {
+  // block shortcuts only while typing. checkboxes/sliders keep focus after a
+  // click and must not swallow the whole shortcut map
+  const el = e.target;
+  const tag = (el.tagName || '').toLowerCase();
+  if (tag === 'textarea' || tag === 'select') return;
+  if (tag === 'input' && el.type !== 'checkbox' && el.type !== 'range') return;
+  shiftHeld = e.shiftKey;
+  // mid-drag: no tool switches, no undo/redo (they would corrupt stroke state);
+  // Escape aborts the drag
+  if (dragOp || strokeLayer) {
+    if (e.key === 'Escape') cancelDrag();
+    return;
+  }
+  if (e.code === 'Space') {
+    if (!state.spaceDown) { state.spaceDown = true; view.style.cursor = 'grab'; }
+    e.preventDefault();
+    return;
+  }
+  if (e.ctrlKey || e.metaKey) {
+    if (e.key === 'z' || e.key === 'Z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+    if (e.key === 'y' || e.key === 'Y') { e.preventDefault(); redo(); return; }
+    return;
+  }
+  const map = { b: 'brush', e: 'eraser', l: 'line', d: 'road', r: 'rect', o: 'ellipse', f: 'fill', t: 'spray', i: 'picker', c: 'cell' };
+  const k = e.key.toLowerCase();
+  if (map[k]) {
+    if (isSimpleMode() && SIMPLE_HIDDEN_TOOLS.includes(map[k])) return; // hidden in simple mode
+    setTool(map[k]);
+    return;
+  }
+  if (k === 'g') { const c = document.getElementById('chkGrid'); c.checked = !c.checked; state.showGrid = c.checked; requestRender(); return; }
+  if (k === '[') { state.brushSize = Math.max(1, state.brushSize - 1); syncSize(); return; }
+  if (k === ']') { state.brushSize = Math.min(64, state.brushSize + 1); syncSize(); return; }
+  if (k === '+' || k === '=') { zoomStep(1); return; }
+  if (k === '-') { zoomStep(-1); return; }
+  if (k === '0') { zoomFit(); return; }
+  if (k === '1') { setZoom(1); return; }
+  if (e.key === 'Enter' && state.tool === 'road') { commitRoad(); return; }
+  if (e.key === 'Escape') {
+    const pov = document.getElementById('placeOverlay');
+    if (pov.style.display === 'flex') { document.getElementById('placeCancel').click(); return; }
+    const wov = document.getElementById('welcomeOverlay');
+    if (wov.style.display === 'flex') { closeWelcome(); return; }
+    if (state.tool === 'road') cancelRoad();
+    cellSel = null; updateCellInfo(); requestRender();
+    document.getElementById('helpOverlay').style.display = 'none';
+    return;
+  }
+});
+window.addEventListener('keyup', e => {
+  shiftHeld = e.shiftKey;
+  if (e.code === 'Space') { state.spaceDown = false; if (!dragOp) view.style.cursor = idleCursor(); }
+});
+window.addEventListener('blur', () => {
+  // keys released while another window had focus would otherwise stick
+  state.spaceDown = false; shiftHeld = false;
+  cancelDrag();
+  if (!dragOp) view.style.cursor = idleCursor();
+});
+function syncSize() {
+  document.getElementById('rngSize').value = state.brushSize;
+  document.getElementById('sizeVal').textContent = state.brushSize + ' px';
+  requestRender();
+}
+
+/* ---------- Init ---------- */
+new ResizeObserver(resizeView).observe(document.getElementById('viewwrap'));
+window.addEventListener('resize', () => { resizeView(); drawPalPreview(); });
+resizeView();
+initLayers(state.W, state.H);
+
+// restore saved preferences (theme, mode, palette lock)
+applyTheme(lsGet('pzms.theme') || 'dark');
+applyMode(lsGet('pzms.mode') || 'simple');
+const savedLock = lsGet('pzms.palLock');
+if (savedLock !== null) {
+  state.paletteLock = savedLock === '1';
+  document.getElementById('chkPalLock').checked = state.paletteLock;
+}
+
+setColor([100, 100, 100]); // Dark asphalt
+renderPalettes();
+renderLayerPanel();
+setTool('brush');
+updateSizeInfo();
+updateUndoButtons();
+zoomFit();
+
+// first-visit welcome popup (unless the user opted out)
+if (lsGet('pzms.hideWelcome') !== '1') showWelcome();
+</script>
+</body>
+</html>
