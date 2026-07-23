@@ -338,6 +338,7 @@
     <button class="tbtn adv" data-tool="ellipse"><span class="ico">◯</span>Ellipse<kbd>O</kbd></button>
     <button class="tbtn" data-tool="fill"><span class="ico">🪣</span>Flood fill<kbd>F</kbd></button>
     <button class="tbtn" data-tool="spray"><span class="ico">🌲</span>Forest spray<kbd>T</kbd></button>
+    <button class="tbtn" data-tool="natural"><span class="ico">🌿</span>Natural<kbd>N</kbd></button>
     <button class="tbtn" data-tool="picker"><span class="ico">💉</span>Eyedropper<kbd>I</kbd></button>
     <button class="tbtn adv" data-tool="cell"><span class="ico">⬚</span>Cell select<kbd>C</kbd></button>
     <button class="tbtn" data-tool="pan"><span class="ico">✋</span>Pan<kbd>Space</kbd></button>
@@ -381,6 +382,29 @@
           <button id="btnCellFill">Fill</button>
           <button id="btnCellClear">Clear</button>
         </div>
+      </div>
+      <div class="row" id="optNaturalRow" style="display:none">
+        <div class="hint">Paint the area to fill (right-drag or Shift erases). Pick a color, then Reroll until you like the pattern and Apply.</div>
+        <div class="row">
+          <span class="lab"><span>Coverage</span><span id="natCovVal">45%</span></span>
+          <input type="range" id="rngNatCov" min="2" max="98" value="45">
+        </div>
+        <div class="row">
+          <span class="lab"><span>Patch size</span><span id="natPatchVal">18 px</span></span>
+          <input type="range" id="rngNatPatch" min="3" max="80" value="18">
+        </div>
+        <div class="row">
+          <span class="lab"><span>Edge roughness</span><span id="natRoughVal">40%</span></span>
+          <input type="range" id="rngNatRough" min="0" max="100" value="40">
+        </div>
+        <div class="btnrow" style="margin-top:4px">
+          <button id="btnNatReroll" title="Generate a new random pattern">🎲 Reroll</button>
+          <button id="btnNatApply" title="Stamp the pattern onto the active layer (Enter)">✔ Apply</button>
+        </div>
+        <div class="btnrow">
+          <button id="btnNatClear" title="Clear the selection and preview (Esc)">Clear</button>
+        </div>
+        <div class="hint" id="natStatus" style="color:var(--dim)"></div>
       </div>
       <div class="row" id="optHint">
         <div class="hint" id="toolHint"></div>
@@ -618,6 +642,9 @@
       <li>The <b>palette lock</b> (Settings, on by default) keeps base colors on base layers and
       vegetation colors on vegetation layers. Clicking a swatch from the other group switches to a
       matching layer for you. Custom and extracted colors are never restricted.</li>
+      <li>The <b>Natural</b> tool (N) scatters organic patches of the current color: paint the area to
+      cover, pick a base or vegetation color, then Reroll until the pattern looks right and Apply. Great
+      for small clumps of trees or grass. Coverage, patch size and edge roughness are adjustable.</li>
       <li>Importing an image smaller than the canvas opens a placement picker so you can choose which
       cell it lands in. The paste can be undone.</li>
       <li><b>Simple mode</b> (top right) gives a cleaner, minimal layout. Switch to Advanced for shape
@@ -627,8 +654,9 @@
     <table>
       <tr><td><kbd>B</kbd> Brush</td><td><kbd>E</kbd> Eraser</td><td><kbd>L</kbd> Line</td></tr>
       <tr><td><kbd>D</kbd> Road</td><td><kbd>R</kbd> Rectangle</td><td><kbd>O</kbd> Ellipse</td></tr>
-      <tr><td><kbd>F</kbd> Flood fill</td><td><kbd>T</kbd> Forest spray</td><td><kbd>I</kbd> Eyedropper</td></tr>
-      <tr><td><kbd>C</kbd> Cell select</td><td><kbd>G</kbd> Toggle grid</td><td><kbd>[</kbd> / <kbd>]</kbd> Brush size</td></tr>
+      <tr><td><kbd>F</kbd> Flood fill</td><td><kbd>T</kbd> Forest spray</td><td><kbd>N</kbd> Natural</td></tr>
+      <tr><td><kbd>I</kbd> Eyedropper</td><td><kbd>C</kbd> Cell select</td><td><kbd>G</kbd> Toggle grid</td></tr>
+      <tr><td><kbd>[</kbd> / <kbd>]</kbd> Brush size</td><td colspan="2"><kbd>Enter</kbd> apply (Road / Natural)</td></tr>
       <tr><td><kbd>Ctrl+Z</kbd> Undo</td><td><kbd>Ctrl+Y</kbd> Redo</td><td><kbd>+</kbd>/<kbd>−</kbd>/<kbd>0</kbd>/<kbd>1</kbd> Zoom</td></tr>
     </table>
     <h3>Mouse</h3>
@@ -729,6 +757,7 @@ const state = {
   brushSize: 8, brushShape: 'square',
   roadWidth: 6, density: 40,
   rectMode: 'filled',
+  natCoverage: 45, natPatch: 18, natRough: 40, natSeed: 12345,
   color: [100, 100, 100],
   activeLayerId: null,
   showGrid: true, showMinor: false, showPixGrid: true,
@@ -757,6 +786,8 @@ let layerSeq = 0;
 const groupLayers = [];
 let preview = null, previewCtx = null;      // tool preview, map resolution
 let preStroke = null, preStrokeCtx = null;  // snapshot for undo patches
+let natSel = null, natSelCtx = null;        // natural tool: selection mask (opaque = selected)
+let natResult = null, natResultCtx = null;  // natural tool: generated preview (exact color)
 
 function makeLayerObj(group, name) {
   const c = makeCanvas(state.W, state.H);
@@ -774,6 +805,13 @@ function remakeScratch(w, h) {
   previewCtx.imageSmoothingEnabled = false;
   preStroke = makeCanvas(w, h);
   preStrokeCtx = preStroke.getContext('2d', { willReadFrequently: true });
+  natSel = makeCanvas(w, h);
+  natSelCtx = natSel.getContext('2d', { willReadFrequently: true });
+  natSelCtx.imageSmoothingEnabled = false;
+  natResult = makeCanvas(w, h);
+  natResultCtx = natResult.getContext('2d', { willReadFrequently: true });
+  natResultCtx.imageSmoothingEnabled = false;
+  natHasSel = false; natHasResult = false; natBBox = null;
 }
 function initLayers(w, h) {
   groupLayers.length = 0;
@@ -1050,6 +1088,116 @@ function sprayAt(ctx, x, y, size, shape, density, color) {
   markDirty(x - o, y - o, size, size);
 }
 
+/* ---------- Natural placement tool ---------- */
+/* Seeded hash value-noise -> fractal (fBm). Deterministic per seed so a given
+   reroll always reproduces, and each reroll differs. Used only to DECIDE where
+   the exact chosen color is placed (never to blend it). */
+function valueNoise(seed) {
+  function hash(ix, iy) {
+    let h = (Math.imul(ix | 0, 374761393) + Math.imul(iy | 0, 668265263) + Math.imul(seed | 0, 1274126177)) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177) | 0;
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967295;
+  }
+  const smooth = t => t * t * (3 - 2 * t);
+  return function (x, y) {
+    const x0 = Math.floor(x), y0 = Math.floor(y);
+    const fx = smooth(x - x0), fy = smooth(y - y0);
+    const v00 = hash(x0, y0), v10 = hash(x0 + 1, y0), v01 = hash(x0, y0 + 1), v11 = hash(x0 + 1, y0 + 1);
+    const a = v00 + fx * (v10 - v00);
+    const b = v01 + fx * (v11 - v01);
+    return a + fy * (b - a);
+  };
+}
+function fbm(noise, x, y) {
+  let amp = 1, freq = 1, sum = 0, norm = 0;
+  for (let o = 0; o < 4; o++) { sum += amp * noise(x * freq, y * freq); norm += amp; amp *= 0.5; freq *= 2; }
+  return sum / norm;
+}
+function natSelStampAt(x, y, from, erase) {
+  const stamp = getStamp(state.brushSize, state.brushShape, [0, 210, 255]); // color irrelevant; alpha marks selection
+  if (erase) natSelCtx.globalCompositeOperation = 'destination-out';
+  if (from) stampLine(natSelCtx, stamp, from[0], from[1], x, y, false);
+  else stampAt(natSelCtx, stamp, x, y, false);
+  if (erase) natSelCtx.globalCompositeOperation = 'source-over';
+  natHasSel = true;
+}
+function clearNatural() {
+  if (natSelCtx) natSelCtx.clearRect(0, 0, state.W, state.H);
+  if (natResultCtx) natResultCtx.clearRect(0, 0, state.W, state.H);
+  natHasSel = false; natHasResult = false; natBBox = null;
+  updateNatStatus();
+  requestRender();
+}
+function rerollNatural() {
+  state.natSeed = (Math.random() * 2147483647) | 0;
+  generateNatural();
+}
+/* Fill the selection with organic patches of the current exact color. */
+function generateNatural() {
+  natResultCtx.clearRect(0, 0, state.W, state.H);
+  natHasResult = false; natBBox = null;
+  const { W, H } = state;
+  const sel = natSelCtx.getImageData(0, 0, W, H).data;
+  // selection bounding box (alpha > 0)
+  let minx = W, miny = H, maxx = -1, maxy = -1;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (sel[(y * W + x) * 4 + 3] > 0) {
+        if (x < minx) minx = x; if (x > maxx) maxx = x;
+        if (y < miny) miny = y; if (y > maxy) maxy = y;
+      }
+    }
+  }
+  if (maxx < 0) { updateNatStatus(); requestRender(); return; }
+  const bw = maxx - minx + 1, bh = maxy - miny + 1;
+  const noise = valueNoise(state.natSeed);
+  const rough = valueNoise(state.natSeed ^ 0x9e3779b9); // independent field for edge break-up
+  const scale = Math.max(2, state.natPatch);
+  const thr = 1 - state.natCoverage / 100;             // higher coverage -> lower threshold
+  const roughAmt = state.natRough / 100 * 0.35;
+  const [cr, cg, cb] = state.color;
+  const out = natResultCtx.getImageData(minx, miny, bw, bh);
+  const od = out.data;
+  let placed = 0;
+  for (let y = miny; y <= maxy; y++) {
+    for (let x = minx; x <= maxx; x++) {
+      if (sel[(y * W + x) * 4 + 3] === 0) continue;
+      let v = fbm(noise, x / scale, y / scale);
+      v += (rough(x / 3, y / 3) - 0.5) * roughAmt; // fine speckle at edges
+      if (v >= thr) {
+        const oi = ((y - miny) * bw + (x - minx)) * 4;
+        od[oi] = cr; od[oi + 1] = cg; od[oi + 2] = cb; od[oi + 3] = 255;
+        placed++;
+      }
+    }
+  }
+  natResultCtx.putImageData(out, minx, miny);
+  natHasResult = placed > 0;
+  natBBox = { x: minx, y: miny, w: bw, h: bh };
+  updateNatStatus(placed);
+  requestRender();
+}
+function applyNatural() {
+  if (!natHasResult || !natBBox) { setMsg('Nothing to apply. Paint an area and reroll first.'); return; }
+  if (!activeLayer()) { setMsg('No active layer.'); return; }
+  if (paintBlocked()) return; // color must match the active layer group
+  beginStroke(state.activeLayerId);
+  activeLayer().ctx.drawImage(natResult, 0, 0); // exact color where placed, transparent elsewhere
+  markDirty(natBBox.x, natBBox.y, natBBox.w, natBBox.h);
+  endStroke();
+  updateThumb(state.activeLayerId);
+  clearNatural();
+  setMsg('Natural pattern applied.');
+}
+function updateNatStatus(placed) {
+  const el = document.getElementById('natStatus');
+  if (!el) return;
+  if (!natHasSel) el.textContent = 'Paint an area to fill.';
+  else if (placed === undefined) el.textContent = 'Area selected. Reroll to generate.';
+  else el.textContent = placed > 0 ? `${placed.toLocaleString()} px placed. Reroll for a different look.` : 'Nothing placed. Raise coverage or reroll.';
+}
+
 /* ---------- Palette ---------- */
 const customColors = [];
 const extractedColors = [];
@@ -1066,6 +1214,7 @@ function setColor(c, fromName) {
     `${name ? '<b>' + escapeHtml(name) + '</b><br>' : ''}rgb(${key})<br>${hexOf(state.color)}`;
   document.getElementById('inpHex').value = hexOf(state.color);
   renderPalettes();
+  if (state.tool === 'natural' && natHasSel) generateNatural(); // recolor the preview live
 }
 function escapeHtml(s) { return s.replace(/[<>&"]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[m])); }
 
@@ -1257,6 +1406,7 @@ let dragOp = null;     // active pointer operation
 let roadPoints = [];   // road polyline (map coords)
 let cellSel = null;    // {x0,y0,x1,y1} cell coords inclusive
 let lastStamp = null;  // for shift+click connect
+let natHasSel = false, natHasResult = false, natBBox = null; // natural tool preview state
 
 function snap45(x0, y0, x1, y1) {
   const dx = x1 - x0, dy = y1 - y0;
@@ -1309,6 +1459,9 @@ function drawToolPreview() {
     } else if (t === 'eraser') {
       // neutral gray footprint (the eraser clears to transparent, it has no color)
       stampAt(previewCtx, getStamp(state.brushSize, state.brushShape, [150, 150, 150]), hover[0], hover[1], false);
+    } else if (t === 'natural') {
+      // cyan footprint for the selection brush
+      stampAt(previewCtx, getStamp(state.brushSize, state.brushShape, [0, 210, 255]), hover[0], hover[1], false);
     }
   }
 }
@@ -1345,6 +1498,12 @@ function render() {
     vctx.drawImage(L.canvas, panX, panY, sw, sh);
   }
   vctx.globalAlpha = 1;
+
+  // natural placement: selection tint (under) + generated patches (opaque, on top)
+  if (state.tool === 'natural') {
+    if (natHasSel) { vctx.globalAlpha = 0.22; vctx.drawImage(natSel, panX, panY, sw, sh); vctx.globalAlpha = 1; }
+    if (natHasResult) vctx.drawImage(natResult, panX, panY, sw, sh);
+  }
 
   // tool preview
   drawToolPreview();
@@ -1497,6 +1656,15 @@ view.addEventListener('pointerdown', e => {
     view.style.cursor = 'grabbing';
     return;
   }
+  // natural tool: left drag paints selection, right drag / shift erases it
+  if (state.tool === 'natural' && (e.button === 0 || e.button === 2)) {
+    if (e.altKey && e.button === 0) { pickColorAt(x, y); return; }
+    const erase = e.button === 2 || e.shiftKey;
+    natSelStampAt(x, y, null, erase);
+    dragOp = { kind: 'natsel', pointerId: pid, btnBit: e.button === 2 ? 2 : 1, erase, last: [x, y] };
+    requestRender();
+    return;
+  }
   if (e.button === 2) {
     if (state.tool === 'road') { roadPoints.pop(); requestRender(); }
     return;
@@ -1604,6 +1772,12 @@ view.addEventListener('pointermove', e => {
     return;
   }
   if (dragOp.kind === 'spray') { dragOp.pos = [x, y]; return; }
+  if (dragOp.kind === 'natsel') {
+    natSelStampAt(x, y, dragOp.last, dragOp.erase);
+    dragOp.last = [x, y];
+    requestRender();
+    return;
+  }
   if (dragOp.kind === 'shape') { dragOp.cur = [x, y]; requestRender(); return; }
   if (dragOp.kind === 'cellsel') {
     const cx = Math.max(0, Math.min(state.cellsX - 1, Math.floor(x / CELL)));
@@ -1624,6 +1798,7 @@ function finishOp(op, x, y) {
   if (op.kind === 'pan') { view.style.cursor = idleCursor(); return; }
   if (op.kind === 'paint') { endStroke(); return; }
   if (op.kind === 'spray') { stopSpray(); endStroke(); return; }
+  if (op.kind === 'natsel') { generateNatural(); return; }
   if (op.kind === 'shape') {
     if (!activeLayer()) return;
     const [sx, sy] = op.start;
@@ -1646,6 +1821,7 @@ function finishOp(op, x, y) {
 function abortOp(op) {
   if (op.kind === 'spray') stopSpray();
   if (op.kind === 'paint' || op.kind === 'spray') endStroke();
+  if (op.kind === 'natsel') generateNatural();
   view.style.cursor = idleCursor();
 }
 function cancelDrag(e) {
@@ -2081,15 +2257,18 @@ document.getElementById('inpLoadProj').addEventListener('change', async e => {
 /* ---------- UI wiring ---------- */
 function setTool(t) {
   if (state.tool === 'road' && t !== 'road' && roadPoints.length) commitRoad();
+  if (state.tool === 'natural' && t !== 'natural') clearNatural();
   state.tool = t;
   document.querySelectorAll('.tbtn').forEach(b => b.classList.toggle('active', b.dataset.tool === t));
   const show = (id, on) => document.getElementById(id).style.display = on ? '' : 'none';
-  show('optSizeRow', ['brush', 'eraser', 'line', 'spray', 'rect', 'ellipse'].includes(t));
-  show('optShapeRow', ['brush', 'eraser', 'line', 'road', 'spray'].includes(t));
+  show('optSizeRow', ['brush', 'eraser', 'line', 'spray', 'rect', 'ellipse', 'natural'].includes(t));
+  show('optShapeRow', ['brush', 'eraser', 'line', 'road', 'spray', 'natural'].includes(t));
   show('optRoadRow', t === 'road');
   show('optRectRow', t === 'rect' || t === 'ellipse');
   show('optDensityRow', t === 'spray');
   show('optCellRow', t === 'cell');
+  show('optNaturalRow', t === 'natural');
+  if (t === 'natural') updateNatStatus();
   const hints = {
     brush: 'Drag to paint. Shift+click connects from the last stamp with a straight pixel line.',
     eraser: 'Clears pixels on the active layer back to transparent. Shift+click connects from the last stamp.',
@@ -2098,6 +2277,7 @@ function setTool(t) {
     ellipse: 'Drag an ellipse (hard pixel edges, no smoothing).',
     fill: 'Fills the connected region of the exact clicked color.',
     spray: 'Hold to spray single pixels of the current color. Great for forest edges on the vegetation layer.',
+    natural: 'Paint an area, pick a color, then reroll to scatter natural-looking patches of it inside the area.',
     picker: 'Click to pick the exact pixel color from the active layer.',
     cell: 'Select 300×300 cells, then Fill or Clear them.',
     pan: 'Drag to pan. (Space or middle-drag works with any tool.)',
@@ -2127,6 +2307,24 @@ document.getElementById('rngDensity').addEventListener('input', e => {
 });
 document.getElementById('btnRoadCommit').addEventListener('click', commitRoad);
 document.getElementById('btnRoadCancel').addEventListener('click', cancelRoad);
+document.getElementById('rngNatCov').addEventListener('input', e => {
+  state.natCoverage = +e.target.value;
+  document.getElementById('natCovVal').textContent = state.natCoverage + '%';
+  if (natHasSel) generateNatural();
+});
+document.getElementById('rngNatPatch').addEventListener('input', e => {
+  state.natPatch = +e.target.value;
+  document.getElementById('natPatchVal').textContent = state.natPatch + ' px';
+  if (natHasSel) generateNatural();
+});
+document.getElementById('rngNatRough').addEventListener('input', e => {
+  state.natRough = +e.target.value;
+  document.getElementById('natRoughVal').textContent = state.natRough + '%';
+  if (natHasSel) generateNatural();
+});
+document.getElementById('btnNatReroll').addEventListener('click', rerollNatural);
+document.getElementById('btnNatApply').addEventListener('click', applyNatural);
+document.getElementById('btnNatClear').addEventListener('click', clearNatural);
 
 document.getElementById('btnUndo').addEventListener('click', undo);
 document.getElementById('btnRedo').addEventListener('click', redo);
@@ -2380,6 +2578,7 @@ document.getElementById('modeAdvanced').addEventListener('click', () => applyMod
    { date, items } object here. The welcome popup shows CHANGELOG[0] as
    "What's new"; the "Past updates" button lists everything below it. */
 const CHANGELOG = [
+  { date: '2026-07-23 15:59 CEST', items: ['Natural placement tool (organic patches of trees/grass with reroll)'] },
   { date: '2026-07-23 15:30 CEST', items: ['Layer thumbnails', 'Layer renaming', 'Changelog'] },
 ];
 function changelogEntryNode(entry) {
@@ -2466,7 +2665,7 @@ window.addEventListener('keydown', e => {
     if (e.key === 'y' || e.key === 'Y') { e.preventDefault(); redo(); return; }
     return;
   }
-  const map = { b: 'brush', e: 'eraser', l: 'line', d: 'road', r: 'rect', o: 'ellipse', f: 'fill', t: 'spray', i: 'picker', c: 'cell' };
+  const map = { b: 'brush', e: 'eraser', l: 'line', d: 'road', r: 'rect', o: 'ellipse', f: 'fill', t: 'spray', n: 'natural', i: 'picker', c: 'cell' };
   const k = e.key.toLowerCase();
   if (map[k]) {
     if (isSimpleMode() && SIMPLE_HIDDEN_TOOLS.includes(map[k])) return; // hidden in simple mode
@@ -2481,6 +2680,7 @@ window.addEventListener('keydown', e => {
   if (k === '0') { zoomFit(); return; }
   if (k === '1') { setZoom(1); return; }
   if (e.key === 'Enter' && state.tool === 'road') { commitRoad(); return; }
+  if (e.key === 'Enter' && state.tool === 'natural') { applyNatural(); return; }
   if (e.key === 'Escape') {
     const cov = document.getElementById('changelogOverlay');
     if (cov.style.display === 'flex') { closeChangelog(); return; }
@@ -2489,6 +2689,7 @@ window.addEventListener('keydown', e => {
     const wov = document.getElementById('welcomeOverlay');
     if (wov.style.display === 'flex') { closeWelcome(); return; }
     if (state.tool === 'road') cancelRoad();
+    if (state.tool === 'natural' && (natHasSel || natHasResult)) { clearNatural(); return; }
     cellSel = null; updateCellInfo(); requestRender();
     document.getElementById('helpOverlay').style.display = 'none';
     return;
