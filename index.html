@@ -227,11 +227,6 @@
   .sw.sel { outline: 2px solid var(--accent); }
   #curColorChip { width: 34px; height: 34px; border-radius: 4px; border: 1px solid var(--border); flex: 0 0 auto; }
   #curColorInfo { font-size: 11px; color: var(--dim); line-height: 1.35; }
-  #palPickWrap { display: none; flex-direction: column; gap: 5px; }
-  #palPickCanvas { width: 100%; border: 1px solid var(--border); border-radius: 4px; image-rendering: pixelated; cursor: crosshair; background: var(--inputbg); }
-  #palZoomRow { display: flex; gap: 8px; align-items: center; }
-  #palZoom { width: 88px; height: 88px; border: 1px solid var(--border); border-radius: 4px; image-rendering: pixelated; background: var(--inputbg); flex: 0 0 auto; }
-  #palZoomLabel { font-size: 11px; color: var(--dim); }
 
   footer {
     flex: 0 0 auto; display: flex; gap: 16px; align-items: center;
@@ -533,26 +528,29 @@
           <input type="text" id="inpHex" value="#645C23" style="width:80px">
           <button id="btnAddCustom" title="Add this exact color to the Custom group">+ Add</button>
         </div>
-        <div class="fieldrow adv">
-          <label class="filelabel" for="inpPalImg" style="flex:1" title="Load any image, such as the official palette reference, and pick its exact colors">Load palette image…</label>
-          <input type="file" id="inpPalImg" accept=".png,.bmp,.jpg,.jpeg,.gif,.webp,image/png,image/bmp,image/jpeg,image/gif,image/webp">
+        <div class="fieldrow">
+          <label class="filelabel" for="inpRules" style="flex:1" title="Load your WorldEd Rules.txt to build a palette of exactly the colors your setup recognizes (including mod/custom rules)">Load Rules.txt…</label>
+          <input type="file" id="inpRules" accept=".txt,text/plain">
         </div>
-        <div id="palPickWrap" class="adv">
-          <canvas id="palPickCanvas" height="140"></canvas>
-          <div id="palZoomRow">
-            <canvas id="palZoom" width="11" height="11"></canvas>
-            <div id="palZoomLabel">Hover the image, click to pick the exact pixel color.</div>
-          </div>
+        <label id="rowRulesOnly" style="display:none;gap:6px;align-items:center" title="Hide the built-in official palette and show only the colors from your loaded Rules.txt">
+          <input type="checkbox" id="chkRulesOnly" checked> Show only Rules.txt colors
+        </label>
+        <div class="btnrow" id="rowRulesClear" style="display:none">
+          <button id="btnRulesClear" title="Remove the loaded Rules.txt colors and restore the built-in palette">Clear Rules.txt colors</button>
         </div>
-        <div class="palgroup adv" id="grpExtract" style="display:none">
-          <h4>Extracted from image <span id="extractCount"></span></h4>
-          <div class="swatches" id="palExtract"></div>
+        <div class="palgroup" id="grpRulesBase" style="display:none">
+          <h4>Rules.txt base map <span id="rulesBaseCount"></span></h4>
+          <div class="swatches" id="palRulesBase"></div>
         </div>
-        <div class="palgroup">
+        <div class="palgroup" id="grpRulesVeg" style="display:none">
+          <h4>Rules.txt vegetation <span id="rulesVegCount"></span></h4>
+          <div class="swatches" id="palRulesVeg"></div>
+        </div>
+        <div class="palgroup" id="grpBuiltinBase">
           <h4>Base map</h4>
           <div class="swatches" id="palBase"></div>
         </div>
-        <div class="palgroup">
+        <div class="palgroup" id="grpBuiltinVeg">
           <h4>Vegetation map</h4>
           <div class="swatches" id="palVeg"></div>
         </div>
@@ -560,7 +558,7 @@
           <h4>Custom</h4>
           <div class="swatches" id="palCustom"></div>
         </div>
-        <div class="hint adv" style="font-size:11px;color:var(--dim)">Right-click a custom or extracted swatch to remove it. Alt+click the canvas for a quick eyedropper.</div>
+        <div class="hint adv" style="font-size:11px;color:var(--dim)">Right-click a custom swatch to remove it. Alt+click the canvas for a quick eyedropper.</div>
       </div>
     </details>
 
@@ -645,6 +643,10 @@
       <li>The <b>Natural</b> tool (N) scatters organic patches of the current color: paint the area to
       cover, pick a base or vegetation color, then Reroll until the pattern looks right and Apply. Great
       for small clumps of trees or grass. Coverage, patch size and edge roughness are adjustable.</li>
+      <li><b>Load Rules.txt</b> (Palette section) reads your WorldEd Rules.txt and shows exactly the colors
+      your setup recognizes, including mod or custom rules, as base and vegetation palette groups that
+      follow the layer lock. By default it replaces the built-in palette; untick "Show only Rules.txt
+      colors" to see both, or Clear to restore the built-ins.</li>
       <li>Importing an image smaller than the canvas opens a placement picker so you can choose which
       cell it lands in. The paste can be undone.</li>
       <li><b>Simple mode</b> (top right) gives a cleaner, minimal layout. Switch to Advanced for shape
@@ -761,7 +763,7 @@ const state = {
   color: [100, 100, 100],
   activeLayerId: null,
   showGrid: true, showMinor: false, showPixGrid: true,
-  paletteLock: true,
+  paletteLock: true, rulesReplace: true,
   spaceDown: false,
 };
 
@@ -811,7 +813,7 @@ function remakeScratch(w, h) {
   natResult = makeCanvas(w, h);
   natResultCtx = natResult.getContext('2d', { willReadFrequently: true });
   natResultCtx.imageSmoothingEnabled = false;
-  natHasSel = false; natHasResult = false; natBBox = null;
+  natHasSel = false; natHasResult = false; natBBox = null; natSelBBox = null; natGenPending = false;
 }
 function initLayers(w, h) {
   groupLayers.length = 0;
@@ -1114,18 +1116,35 @@ function fbm(noise, x, y) {
   for (let o = 0; o < 4; o++) { sum += amp * noise(x * freq, y * freq); norm += amp; amp *= 0.5; freq *= 2; }
   return sum / norm;
 }
+function expandSelBBox(x, y) {
+  const o = Math.ceil(state.brushSize / 2) + 1;
+  const x0 = Math.max(0, x - o), y0 = Math.max(0, y - o);
+  const x1 = Math.min(state.W - 1, x + o), y1 = Math.min(state.H - 1, y + o);
+  if (x1 < x0 || y1 < y0) return;
+  if (!natSelBBox) natSelBBox = { x0, y0, x1, y1 };
+  else {
+    natSelBBox.x0 = Math.min(natSelBBox.x0, x0); natSelBBox.y0 = Math.min(natSelBBox.y0, y0);
+    natSelBBox.x1 = Math.max(natSelBBox.x1, x1); natSelBBox.y1 = Math.max(natSelBBox.y1, y1);
+  }
+}
+/* Coalesce regenerations (slider drags, live recolor) into one per frame. */
+function scheduleNatural() {
+  if (natGenPending) return;
+  natGenPending = true;
+  requestAnimationFrame(() => { if (natGenPending) { natGenPending = false; generateNatural(); } });
+}
 function natSelStampAt(x, y, from, erase) {
   const stamp = getStamp(state.brushSize, state.brushShape, [0, 210, 255]); // color irrelevant; alpha marks selection
   if (erase) natSelCtx.globalCompositeOperation = 'destination-out';
   if (from) stampLine(natSelCtx, stamp, from[0], from[1], x, y, false);
   else stampAt(natSelCtx, stamp, x, y, false);
   if (erase) natSelCtx.globalCompositeOperation = 'source-over';
-  natHasSel = true;
+  if (!erase) { natHasSel = true; expandSelBBox(x, y); if (from) expandSelBBox(from[0], from[1]); }
 }
 function clearNatural() {
   if (natSelCtx) natSelCtx.clearRect(0, 0, state.W, state.H);
   if (natResultCtx) natResultCtx.clearRect(0, 0, state.W, state.H);
-  natHasSel = false; natHasResult = false; natBBox = null;
+  natHasSel = false; natHasResult = false; natBBox = null; natSelBBox = null; natGenPending = false;
   updateNatStatus();
   requestRender();
 }
@@ -1133,52 +1152,60 @@ function rerollNatural() {
   state.natSeed = (Math.random() * 2147483647) | 0;
   generateNatural();
 }
-/* Fill the selection with organic patches of the current exact color. */
+/* Fill the selection with organic patches of the current exact color. Works
+   only within the cached selection bounds (natSelBBox), so cost scales with the
+   selection, not the whole canvas. */
 function generateNatural() {
+  natGenPending = false;
   natResultCtx.clearRect(0, 0, state.W, state.H);
   natHasResult = false; natBBox = null;
-  const { W, H } = state;
-  const sel = natSelCtx.getImageData(0, 0, W, H).data;
-  // selection bounding box (alpha > 0)
-  let minx = W, miny = H, maxx = -1, maxy = -1;
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      if (sel[(y * W + x) * 4 + 3] > 0) {
-        if (x < minx) minx = x; if (x > maxx) maxx = x;
-        if (y < miny) miny = y; if (y > maxy) maxy = y;
-      }
-    }
-  }
-  if (maxx < 0) { updateNatStatus(); requestRender(); return; }
-  const bw = maxx - minx + 1, bh = maxy - miny + 1;
+  if (!natSelBBox) { natHasSel = false; updateNatStatus(); requestRender(); return; }
+  const rx = natSelBBox.x0, ry = natSelBBox.y0;
+  const rw = natSelBBox.x1 - rx + 1, rh = natSelBBox.y1 - ry + 1;
+  const sel = natSelCtx.getImageData(rx, ry, rw, rh).data;
+  const out = natResultCtx.getImageData(rx, ry, rw, rh);
+  const od = out.data;
   const noise = valueNoise(state.natSeed);
   const rough = valueNoise(state.natSeed ^ 0x9e3779b9); // independent field for edge break-up
   const scale = Math.max(2, state.natPatch);
-  const thr = 1 - state.natCoverage / 100;             // higher coverage -> lower threshold
+  const thr = 1 - state.natCoverage / 100;              // higher coverage -> lower threshold
   const roughAmt = state.natRough / 100 * 0.35;
   const [cr, cg, cb] = state.color;
-  const out = natResultCtx.getImageData(minx, miny, bw, bh);
-  const od = out.data;
   let placed = 0;
-  for (let y = miny; y <= maxy; y++) {
-    for (let x = minx; x <= maxx; x++) {
-      if (sel[(y * W + x) * 4 + 3] === 0) continue;
+  let sminx = rw, sminy = rh, smaxx = -1, smaxy = -1;   // tight selected bounds
+  let pminx = rw, pminy = rh, pmaxx = -1, pmaxy = -1;   // tight placed bounds
+  for (let j = 0; j < rh; j++) {
+    for (let i = 0; i < rw; i++) {
+      const si = (j * rw + i) * 4;
+      if (sel[si + 3] === 0) continue;
+      if (i < sminx) sminx = i; if (i > smaxx) smaxx = i;
+      if (j < sminy) sminy = j; if (j > smaxy) smaxy = j;
+      const x = rx + i, y = ry + j;
       let v = fbm(noise, x / scale, y / scale);
       v += (rough(x / 3, y / 3) - 0.5) * roughAmt; // fine speckle at edges
       if (v >= thr) {
-        const oi = ((y - miny) * bw + (x - minx)) * 4;
-        od[oi] = cr; od[oi + 1] = cg; od[oi + 2] = cb; od[oi + 3] = 255;
+        od[si] = cr; od[si + 1] = cg; od[si + 2] = cb; od[si + 3] = 255;
         placed++;
+        if (i < pminx) pminx = i; if (i > pmaxx) pmaxx = i;
+        if (j < pminy) pminy = j; if (j > pmaxy) pmaxy = j;
       }
     }
   }
-  natResultCtx.putImageData(out, minx, miny);
+  natResultCtx.putImageData(out, rx, ry);
+  if (smaxx < 0) { // selection is now empty (e.g. fully erased)
+    natHasSel = false; natSelBBox = null;
+    updateNatStatus(); requestRender(); return;
+  }
+  // shrink the cached bounds to the actual selected region for cheaper regens
+  natSelBBox = { x0: rx + sminx, y0: ry + sminy, x1: rx + smaxx, y1: ry + smaxy };
+  natHasSel = true;
   natHasResult = placed > 0;
-  natBBox = { x: minx, y: miny, w: bw, h: bh };
+  natBBox = placed > 0 ? { x: rx + pminx, y: ry + pminy, w: pmaxx - pminx + 1, h: pmaxy - pminy + 1 } : null;
   updateNatStatus(placed);
   requestRender();
 }
 function applyNatural() {
+  if (natGenPending) generateNatural(); // flush any coalesced regen so we apply the current look
   if (!natHasResult || !natBBox) { setMsg('Nothing to apply. Paint an area and reroll first.'); return; }
   if (!activeLayer()) { setMsg('No active layer.'); return; }
   if (paintBlocked()) return; // color must match the active layer group
@@ -1200,9 +1227,7 @@ function updateNatStatus(placed) {
 
 /* ---------- Palette ---------- */
 const customColors = [];
-const extractedColors = [];
-let palImageData = null;   // exact pixels of the uploaded palette image
-let palImageCanvas = null;
+const rulesColors = [];   // colors parsed from a loaded WorldEd Rules.txt
 
 function setColor(c, fromName) {
   state.color = [c[0], c[1], c[2]].map(v => Math.min(255, Math.max(0, Math.round(v) || 0)));
@@ -1214,7 +1239,7 @@ function setColor(c, fromName) {
     `${name ? '<b>' + escapeHtml(name) + '</b><br>' : ''}rgb(${key})<br>${hexOf(state.color)}`;
   document.getElementById('inpHex').value = hexOf(state.color);
   renderPalettes();
-  if (state.tool === 'natural' && natHasSel) generateNatural(); // recolor the preview live
+  if (state.tool === 'natural' && natHasSel) scheduleNatural(); // recolor the preview live
 }
 function escapeHtml(s) { return s.replace(/[<>&"]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[m])); }
 
@@ -1234,26 +1259,36 @@ function makeSwatch(color, name, removable, group, layerGroup) {
   if (removable) {
     el.addEventListener('contextmenu', e => {
       e.preventDefault();
-      const arr = group === 'custom' ? customColors : extractedColors;
-      const i = arr.findIndex(c => c.color.join(',') === color.join(','));
-      if (i >= 0) { arr.splice(i, 1); renderPalettes(); }
+      const i = customColors.findIndex(c => c.color.join(',') === color.join(','));
+      if (i >= 0) { customColors.splice(i, 1); renderPalettes(); }
     });
   }
   return el;
 }
 function renderPalettes() {
+  const hasRules = rulesColors.length > 0;
+  // when replacing, hide the built-in official groups so only Rules.txt colors show
+  const showBuiltin = !(hasRules && state.rulesReplace);
+  document.getElementById('grpBuiltinBase').style.display = showBuiltin ? '' : 'none';
+  document.getElementById('grpBuiltinVeg').style.display = showBuiltin ? '' : 'none';
+  document.getElementById('rowRulesOnly').style.display = hasRules ? 'flex' : 'none';
+  document.getElementById('rowRulesClear').style.display = hasRules ? '' : 'none';
+  document.getElementById('chkRulesOnly').checked = state.rulesReplace;
   const pb = document.getElementById('palBase'); pb.innerHTML = '';
   for (const [n, r, g, b] of BUILTIN_BASE) pb.appendChild(makeSwatch([r, g, b], n, false, null, 'base'));
   const pv = document.getElementById('palVeg'); pv.innerHTML = '';
   for (const [n, r, g, b] of BUILTIN_VEG) pv.appendChild(makeSwatch([r, g, b], n, false, null, 'veg'));
   const pc = document.getElementById('palCustom'); pc.innerHTML = '';
   for (const c of customColors) pc.appendChild(makeSwatch(c.color, c.name, true, 'custom'));
-  const pe = document.getElementById('palExtract');
-  const grp = document.getElementById('grpExtract');
-  pe.innerHTML = '';
-  grp.style.display = extractedColors.length ? '' : 'none';
-  for (const c of extractedColors) pe.appendChild(makeSwatch(c.color, c.name, true, 'extract'));
-  document.getElementById('extractCount').textContent = extractedColors.length ? `(${extractedColors.length})` : '';
+  // Rules.txt groups (base / veg)
+  const rb = rulesColors.filter(c => c.group === 'base'), rv = rulesColors.filter(c => c.group === 'veg');
+  const palRB = document.getElementById('palRulesBase'), palRV = document.getElementById('palRulesVeg');
+  document.getElementById('grpRulesBase').style.display = rb.length ? '' : 'none';
+  document.getElementById('grpRulesVeg').style.display = rv.length ? '' : 'none';
+  palRB.innerHTML = ''; for (const c of rb) palRB.appendChild(makeSwatch(c.color, c.name, false, null, 'base'));
+  palRV.innerHTML = ''; for (const c of rv) palRV.appendChild(makeSwatch(c.color, c.name, false, null, 'veg'));
+  document.getElementById('rulesBaseCount').textContent = rb.length ? `(${rb.length})` : '';
+  document.getElementById('rulesVegCount').textContent = rv.length ? `(${rv.length})` : '';
 }
 function parseHex(s) {
   const m = /^#?([0-9a-f]{6})$/i.exec(s.trim());
@@ -1267,10 +1302,85 @@ function addCustom(color) {
   }
   renderPalettes();
 }
-function addExtracted(color, count) {
-  if (!extractedColors.some(c => c.color.join(',') === color.join(','))) {
-    extractedColors.push({ color, name: count ? `${count} px` : '' });
+
+/* Parse a WorldEd Rules.txt. Blocks look like:
+     rule { label = Dark Grass  bitmap = 0  color = 90 100 35  tiles = ... layer = ... [condition = R G B] }
+   bitmap 0 = base map, 1 = vegetation map. alias { } blocks are skipped.
+   Tolerant of inconsistent whitespace/indentation. Returns [{color,name,group}]. */
+function parseRulesTxt(text) {
+  const out = [];
+  const rgb = s => {
+    const m = String(s).trim().match(/^(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})/);
+    if (!m) return null;
+    const c = [+m[1], +m[2], +m[3]];
+    return c.every(v => v >= 0 && v <= 255) ? c : null;
+  };
+  let stateP = 'idle', kind = null, cur = null;
+  const finish = () => {
+    if (kind === 'rule' && cur && cur.color && cur.bitmap !== undefined) {
+      out.push({ color: cur.color, name: cur.label || 'Rule', group: cur.bitmap === 1 ? 'veg' : 'base' });
+    }
+    cur = null; kind = null;
+  };
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (stateP === 'idle') {
+      const m = /^(rule|alias)\b(.*)$/.exec(line);
+      if (m) { kind = m[1]; cur = {}; stateP = m[2].includes('{') ? 'in' : 'await'; }
+      continue;
+    }
+    if (stateP === 'await') { if (line.includes('{')) stateP = 'in'; continue; }
+    // stateP === 'in'
+    if (line.includes('}')) { finish(); stateP = 'idle'; continue; }
+    const kv = /^(\w+)\s*=\s*(.*)$/.exec(line);
+    if (kv) {
+      const key = kv[1].toLowerCase(), val = kv[2];
+      if (key === 'label') cur.label = val.trim();
+      else if (key === 'bitmap') { const n = parseInt(val, 10); if (Number.isFinite(n)) cur.bitmap = n; }
+      else if (key === 'color') { const c = rgb(val); if (c) cur.color = c; }
+      // tiles / layer / condition are not needed for the palette
+    }
   }
+  if (stateP === 'in') finish();
+  return out;
+}
+/* Register a rules color so the palette lock + status-bar naming recognize it. */
+function registerRuleColor(color, name, group) {
+  const key = color.join(',');
+  if (group === 'veg') VEG_KEYS.add(key); else BASE_KEYS.add(key);
+  if (!COLOR_NAMES.has(key)) COLOR_NAMES.set(key, name + (group === 'veg' ? ' (veg)' : ''));
+}
+function setRulesColors(parsed, sourceName) {
+  const seen = new Set();
+  rulesColors.length = 0;
+  let nb = 0, nv = 0;
+  for (const r of parsed) {
+    const key = r.group + ':' + r.color.join(',');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    rulesColors.push({ color: r.color, name: r.name, group: r.group });
+    registerRuleColor(r.color, r.name, r.group);
+    if (r.group === 'veg') nv++; else nb++;
+  }
+  renderPalettes();
+  return { nb, nv };
+}
+async function loadRulesFile(file) {
+  try {
+    const text = await file.text();
+    const parsed = parseRulesTxt(text);
+    if (!parsed.length) { setMsg('No color rules found. Is this a WorldEd Rules.txt (rule { color = R G B ... })?'); return; }
+    const { nb, nv } = setRulesColors(parsed, file.name);
+    const note = state.rulesReplace ? ' The built-in palette is hidden; untick "Show only Rules.txt colors" to bring it back.' : '';
+    setMsg(`Loaded ${rulesColors.length} colors from ${file.name} (${nb} base, ${nv} vegetation).${note}`);
+  } catch (e) {
+    setMsg('Could not read Rules.txt: ' + e.message);
+  }
+}
+function clearRulesColors() {
+  rulesColors.length = 0;
+  renderPalettes();
+  setMsg('Rules.txt colors cleared. Built-in palette restored.');
 }
 
 /* Exact image decode: block browser color management so pixel values
@@ -1302,83 +1412,6 @@ function checkRaster(file) {
   }
   return true;
 }
-function bitmapToImageData(bmp) {
-  const c = makeCanvas(bmp.width, bmp.height);
-  const ctx = c.getContext('2d', { willReadFrequently: true });
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(bmp, 0, 0);
-  return { canvas: c, imageData: ctx.getImageData(0, 0, bmp.width, bmp.height) };
-}
-
-async function loadPaletteImage(file) {
-  if (!checkRaster(file)) return;
-  const { bmp, exact } = await decodeExact(file);
-  const { canvas, imageData } = bitmapToImageData(bmp);
-  palImageCanvas = canvas;
-  palImageData = imageData;
-  // Extract unique colors by frequency
-  const counts = new Map();
-  const d = imageData.data;
-  for (let i = 0; i < d.length; i += 4) {
-    if (d[i + 3] < 255) continue; // ignore transparent pixels
-    const key = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2];
-    counts.set(key, (counts.get(key) || 0) + 1);
-  }
-  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-  extractedColors.length = 0;
-  const cap = 256;
-  for (let i = 0; i < Math.min(cap, sorted.length); i++) {
-    const k = sorted[i][0];
-    addExtracted([(k >> 16) & 255, (k >> 8) & 255, k & 255], sorted[i][1]);
-  }
-  renderPalettes();
-  const warn = exact ? '' : ` ${INEXACT_WARN}.`;
-  setMsg((sorted.length > cap
-    ? `Palette image: ${sorted.length} unique colors, showing the ${cap} most used. Click the image to pick any exact pixel.`
-    : `Palette image loaded: ${sorted.length} exact colors extracted.`) + warn);
-  // Show picker preview
-  const wrap = document.getElementById('palPickWrap');
-  wrap.style.display = 'flex';
-  drawPalPreview();
-}
-function drawPalPreview() {
-  if (!palImageCanvas) return;
-  const cv = document.getElementById('palPickCanvas');
-  const cssW = cv.clientWidth || 240;
-  const scale = Math.min(cssW / palImageCanvas.width, 140 / palImageCanvas.height);
-  cv.width = Math.max(1, Math.round(palImageCanvas.width * Math.min(scale, 8)));
-  cv.height = Math.max(1, Math.round(palImageCanvas.height * Math.min(scale, 8)));
-  const ctx = cv.getContext('2d');
-  ctx.imageSmoothingEnabled = false;
-  ctx.clearRect(0, 0, cv.width, cv.height);
-  ctx.drawImage(palImageCanvas, 0, 0, cv.width, cv.height);
-}
-function palPickAt(e, apply) {
-  if (!palImageData) return;
-  const cv = document.getElementById('palPickCanvas');
-  const r = cv.getBoundingClientRect();
-  const px = Math.floor((e.clientX - r.left) / r.width * palImageCanvas.width);
-  const py = Math.floor((e.clientY - r.top) / r.height * palImageCanvas.height);
-  if (px < 0 || py < 0 || px >= palImageCanvas.width || py >= palImageCanvas.height) return;
-  const i = (py * palImageCanvas.width + px) * 4;
-  const d = palImageData.data;
-  const color = [d[i], d[i + 1], d[i + 2]];
-  const opaque = d[i + 3] === 255;
-  // zoom lens: 11×11 source pixels
-  const z = document.getElementById('palZoom');
-  const zctx = z.getContext('2d');
-  zctx.imageSmoothingEnabled = false;
-  zctx.clearRect(0, 0, 11, 11);
-  zctx.drawImage(palImageCanvas, px - 5, py - 5, 11, 11, 0, 0, 11, 11);
-  zctx.fillStyle = '#fff'; zctx.fillRect(5, 5, 1, 1);
-  document.getElementById('palZoomLabel').innerHTML =
-    `(${px}, ${py})<br>rgb(${color.join(',')})<br>${hexOf(color)}${opaque ? '' : '<br>⚠ not opaque'}`;
-  if (apply) {
-    if (!opaque) { setMsg('That pixel is not fully opaque, so it was ignored to keep colors exact.'); return; }
-    addExtracted(color); setColor(color); renderPalettes();
-  }
-}
-
 /* ---------- View / rendering ---------- */
 const view = document.getElementById('view');
 const vctx = view.getContext('2d');
@@ -1407,6 +1440,7 @@ let roadPoints = [];   // road polyline (map coords)
 let cellSel = null;    // {x0,y0,x1,y1} cell coords inclusive
 let lastStamp = null;  // for shift+click connect
 let natHasSel = false, natHasResult = false, natBBox = null; // natural tool preview state
+let natSelBBox = null, natGenPending = false;                // cached selection bounds + rAF coalescing
 
 function snap45(x0, y0, x1, y1) {
   const dx = x1 - x0, dy = y1 - y0;
@@ -2177,8 +2211,9 @@ document.getElementById('btnSaveProj').addEventListener('click', () => {
     })),
     activeIndex: groupLayers.findIndex(L => L.id === state.activeLayerId),
     custom: customColors.map(c => c.color),
-    extracted: extractedColors.map(c => c.color),
+    rules: rulesColors.map(c => ({ color: c.color, name: c.name, group: c.group })),
     paletteLock: state.paletteLock,
+    rulesReplace: state.rulesReplace,
   };
   downloadBlob(new Blob([JSON.stringify(proj)], { type: 'application/json' }), sanitizeName() + '.pzmap');
   setMsg('Project saved.');
@@ -2239,12 +2274,19 @@ document.getElementById('inpLoadProj').addEventListener('change', async e => {
     if (proj.name) { document.getElementById('inpName').value = String(proj.name); document.getElementById('vegNamePreview').textContent = sanitizeName() + '_veg'; }
     customColors.length = 0;
     (proj.custom || []).forEach(c => { const s = saneColor(c); if (s) customColors.push({ color: s, name: '' }); });
-    extractedColors.length = 0;
-    (proj.extracted || []).forEach(c => { const s = saneColor(c); if (s) extractedColors.push({ color: s, name: '' }); });
+    rulesColors.length = 0;
+    (proj.rules || []).forEach(r => {
+      const s = r && saneColor(r.color);
+      if (!s) return;
+      const group = r.group === 'veg' ? 'veg' : 'base';
+      rulesColors.push({ color: s, name: String(r.name || 'Rule'), group });
+      registerRuleColor(s, String(r.name || 'Rule'), group);
+    });
     document.getElementById('inpCellsX').value = state.cellsX;
     document.getElementById('inpCellsY').value = state.cellsY;
     state.paletteLock = proj.paletteLock !== false;
     document.getElementById('chkPalLock').checked = state.paletteLock;
+    if (typeof proj.rulesReplace === 'boolean') state.rulesReplace = proj.rulesReplace;
     renderPalettes(); renderLayerPanel(); updateSizeInfo(); requestRender();
     const extra = (anyInexact ? ' ' + INEXACT_WARN + '.' : '')
       + (snapped ? ` Note: ${snapped} partial-transparency pixels were cleaned up to keep colors exact.` : '');
@@ -2310,17 +2352,17 @@ document.getElementById('btnRoadCancel').addEventListener('click', cancelRoad);
 document.getElementById('rngNatCov').addEventListener('input', e => {
   state.natCoverage = +e.target.value;
   document.getElementById('natCovVal').textContent = state.natCoverage + '%';
-  if (natHasSel) generateNatural();
+  if (natHasSel) scheduleNatural();
 });
 document.getElementById('rngNatPatch').addEventListener('input', e => {
   state.natPatch = +e.target.value;
   document.getElementById('natPatchVal').textContent = state.natPatch + ' px';
-  if (natHasSel) generateNatural();
+  if (natHasSel) scheduleNatural();
 });
 document.getElementById('rngNatRough').addEventListener('input', e => {
   state.natRough = +e.target.value;
   document.getElementById('natRoughVal').textContent = state.natRough + '%';
-  if (natHasSel) generateNatural();
+  if (natHasSel) scheduleNatural();
 });
 document.getElementById('btnNatReroll').addEventListener('click', rerollNatural);
 document.getElementById('btnNatApply').addEventListener('click', applyNatural);
@@ -2533,13 +2575,16 @@ document.getElementById('chkPalLock').addEventListener('change', e => {
   state.paletteLock = e.target.checked;
   lsSet('pzms.palLock', e.target.checked ? '1' : '0');
 });
-document.getElementById('inpPalImg').addEventListener('change', e => {
-  if (e.target.files[0]) loadPaletteImage(e.target.files[0]);
+document.getElementById('inpRules').addEventListener('change', e => {
+  if (e.target.files[0]) loadRulesFile(e.target.files[0]);
   e.target.value = '';
 });
-const palPickCv = document.getElementById('palPickCanvas');
-palPickCv.addEventListener('mousemove', e => palPickAt(e, false));
-palPickCv.addEventListener('click', e => palPickAt(e, true));
+document.getElementById('chkRulesOnly').addEventListener('change', e => {
+  state.rulesReplace = e.target.checked;
+  lsSet('pzms.rulesOnly', e.target.checked ? '1' : '0');
+  renderPalettes();
+});
+document.getElementById('btnRulesClear').addEventListener('click', clearRulesColors);
 
 /* ---------- Theme, mode, welcome ---------- */
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -2578,6 +2623,7 @@ document.getElementById('modeAdvanced').addEventListener('click', () => applyMod
    { date, items } object here. The welcome popup shows CHANGELOG[0] as
    "What's new"; the "Past updates" button lists everything below it. */
 const CHANGELOG = [
+  { date: '2026-07-24 11:26 CEST', items: ['Load WorldEd Rules.txt as your palette (replaces the built-in colors)', 'Faster Natural tool on large maps'] },
   { date: '2026-07-23 15:59 CEST', items: ['Natural placement tool (organic patches of trees/grass with reroll)'] },
   { date: '2026-07-23 15:30 CEST', items: ['Layer thumbnails', 'Layer renaming', 'Changelog'] },
 ];
@@ -2713,7 +2759,7 @@ function syncSize() {
 
 /* ---------- Init ---------- */
 new ResizeObserver(resizeView).observe(document.getElementById('viewwrap'));
-window.addEventListener('resize', () => { resizeView(); drawPalPreview(); });
+window.addEventListener('resize', resizeView);
 resizeView();
 initLayers(state.W, state.H);
 
@@ -2725,6 +2771,7 @@ if (savedLock !== null) {
   state.paletteLock = savedLock === '1';
   document.getElementById('chkPalLock').checked = state.paletteLock;
 }
+if (lsGet('pzms.rulesOnly') !== null) state.rulesReplace = lsGet('pzms.rulesOnly') === '1';
 
 setColor([100, 100, 100]); // Dark asphalt
 renderPalettes();
